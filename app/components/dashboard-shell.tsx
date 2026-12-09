@@ -74,6 +74,7 @@ export const adminNavItems: NavItem[] = [
   { href: "/admin/users", label: "นักศึกษา", icon: <UsersIcon /> },
   { href: "/admin/finance", label: "การเงิน", icon: <WalletIcon /> },
   { href: "/admin/leaves", label: "การลา", icon: <CalendarIcon /> },
+  { href: "/admin/terms", label: "ภาคเรียน", icon: <CalendarIcon /> },
   { href: "/admin/import", label: "นำเข้ารายชื่อ", icon: <UploadIcon /> },
 ];
 

@@ -1141,7 +1141,7 @@ components:
         yearLevel: { type: integer, minimum: 1, maximum: 20 }
         section: { type: string, minLength: 1, maxLength: 40 }
         academicYear: { type: integer, minimum: 2000, maximum: 2700 }
-        semester: { type: integer, minimum: 1, maximum: 3 }
+        semester: { type: integer, minimum: 1, maximum: 2 }
     AdminUserPatch:
       type: object
       additionalProperties: false
@@ -1167,7 +1167,7 @@ components:
         yearLevel: { type: [integer, 'null'], minimum: 1, maximum: 20 }
         section: { type: [string, 'null'], minLength: 1, maxLength: 40 }
         academicYear: { type: [integer, 'null'], minimum: 2000, maximum: 2700 }
-        semester: { type: [integer, 'null'], minimum: 1, maximum: 3 }
+        semester: { type: [integer, 'null'], minimum: 1, maximum: 2 }
         role: { $ref: '#/components/schemas/Role', default: STUDENT }
         isActive: { type: boolean, default: true }
     StudentImportRequest:
@@ -1196,7 +1196,7 @@ components:
         yearLevel: { type: integer, minimum: 1, maximum: 20 }
         section: { type: string, minLength: 1, maxLength: 40 }
         academicYear: { type: integer, minimum: 2000, maximum: 2700 }
-        semester: { type: integer, minimum: 1, maximum: 3 }
+        semester: { type: integer, minimum: 1, maximum: 2 }
     AttendanceForm:
       type: object
       required: [image]

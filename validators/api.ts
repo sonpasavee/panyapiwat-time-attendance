@@ -16,7 +16,7 @@ const studentImportRowSchema = z
     yearLevel: z.coerce.number().int().min(1).max(20),
     section: z.string().trim().min(1).max(40),
     academicYear: z.coerce.number().int().min(2000).max(2700),
-    semester: z.coerce.number().int().min(1).max(3),
+    semester: z.coerce.number().int().min(1).max(2),
   })
   .strict();
 
@@ -288,7 +288,7 @@ export const userAdminSchema = profileSchema
       yearLevel: z.number().int().min(1).max(20),
       section: z.string().trim().min(1).max(40),
       academicYear: z.number().int().min(2000).max(2700),
-      semester: z.number().int().min(1).max(3),
+      semester: z.number().int().min(1).max(2),
     }).optional(),
     employeeCode: z
       .string()
@@ -377,7 +377,7 @@ export const userCreateSchema = z
     yearLevel: z.number().int().min(1).max(20).nullable().optional(),
     section: z.string().trim().min(1).max(40).nullable().optional(),
     academicYear: z.number().int().min(2000).max(2700).nullable().optional(),
-    semester: z.number().int().min(1).max(3).nullable().optional(),
+    semester: z.number().int().min(1).max(2).nullable().optional(),
     role: z.enum(["ADMIN", "STUDENT"]).default("STUDENT"),
     isActive: z.boolean().default(true),
   })
@@ -470,3 +470,27 @@ export const changePasswordSchema = z.object({
   path: ["newPassword"],
   message: "รหัสผ่านใหม่ต้องต่างจากรหัสผ่านปัจจุบัน",
 });
+
+// craete tearm validtor
+export const academicTermCreateSchema = z
+  .object({
+    academicYear: z.coerce.number().int().min(2500).max(2700),
+    semester: z.number().int().min(1).max(2),  })
+  .strict();
+
+// create enrollment transfer validator
+export const enrollmentTransferSchema = z
+  .object({
+    sourceAcademicTermId: z.string().uuid(),
+    userIds: z.array(z.string().uuid()).min(1).max(500),
+  })
+  .strict()
+  .superRefine(({ userIds }, context) => {
+    if (new Set(userIds).size !== userIds.length) {
+      context.addIssue({
+        code: "custom",
+        path: ["userIds"],
+        message: "Student IDs must be unique",
+      });
+    }
+  });

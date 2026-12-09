@@ -193,7 +193,7 @@ function validate(rows: ParsedRow[]): ParsedRow[] {
     const academicYear = Number(row.academicYear);
     if (!Number.isInteger(academicYear) || academicYear < 2000 || academicYear > 2700) errors.push("ปีการศึกษาไม่ถูกต้อง");
     const semester = Number(row.semester);
-    if (!Number.isInteger(semester) || semester < 1 || semester > 3) errors.push("ภาคเรียนต้องเป็นเลข 1–3");
+    if (!Number.isInteger(semester) || semester < 1 || semester > 2) errors.push("ภาคเรียนต้องเป็นเลข 1–2");
     return { ...row, errors };
   });
 }

@@ -72,6 +72,102 @@ async function upsertEnrollment(
     create: { userId, academicTermId: academicTerm.id, classGroupId: classGroup.id, branchId: branch.id },
   });
 }
+// tranfer student enrollment from one term to another term
+type TransferClassGroup = {
+  programLevel: string;
+  yearLevel: number;
+  section: string;
+};
+
+export function withEnrollmentTransferTransaction<T>(
+  operation: (repository: {
+    findTerms: (ids: string[]) => Promise<Array<{ id: string }>>;
+    listSourceEnrollments: (
+      termId: string,
+      userIds: string[],
+    ) => Promise<
+      Array<{
+        userId: string;
+        branchId: string;
+        classGroup: TransferClassGroup;
+      }>
+    >;
+    listTargetEnrollmentUserIds: (
+      termId: string,
+      userIds: string[],
+    ) => Promise<Array<{ userId: string }>>;
+    ensureTargetClassGroup: (
+      termId: string,
+      group: TransferClassGroup,
+    ) => Promise<{ id: string }>;
+    createEnrollments: (
+      data: Prisma.StudentEnrollmentCreateManyInput[],
+    ) => Promise<number>;
+  }) => Promise<T>,
+) {
+  return prisma.$transaction((tx) =>
+    operation({
+      findTerms: (ids) =>
+        tx.academicTerm.findMany({
+          where: { id: { in: ids } },
+          select: { id: true },
+        }),
+
+      listSourceEnrollments: (termId, userIds) =>
+        tx.studentEnrollment.findMany({
+          where: {
+            academicTermId: termId,
+            userId: { in: userIds },
+            user: { is: { role: "STUDENT", isActive: true } },
+          },
+          select: {
+            userId: true,
+            branchId: true,
+            classGroup: {
+              select: {
+                programLevel: true,
+                yearLevel: true,
+                section: true,
+              },
+            },
+          },
+        }),
+
+      listTargetEnrollmentUserIds: (termId, userIds) =>
+        tx.studentEnrollment.findMany({
+          where: {
+            academicTermId: termId,
+            userId: { in: userIds },
+          },
+          select: { userId: true },
+        }),
+
+      ensureTargetClassGroup: (termId, group) =>
+        tx.classGroup.upsert({
+          where: {
+            academicTermId_programLevel_yearLevel_section: {
+              academicTermId: termId,
+              ...group,
+            },
+          },
+          update: {},
+          create: {
+            academicTermId: termId,
+            ...group,
+          },
+          select: { id: true },
+        }),
+
+      createEnrollments: async (data) => {
+        const result = await tx.studentEnrollment.createMany({
+          data,
+          skipDuplicates: true,
+        });
+        return result.count;
+      },
+    }),
+  );
+}
 
 export function findLoginUser(username: string) {
   return prisma.user.findFirst({
@@ -111,6 +207,25 @@ export function listAcademicTerms() {
   return prisma.academicTerm.findMany({
     select: { id: true, academicYear: true, semester: true },
     orderBy: [{ academicYear: "desc" }, { semester: "desc" }],
+  });
+}
+
+// create term for semester 1 and 2 of the given academic year if not exists
+export function createAcademicTerm(input: {
+  academicYear: number;
+  semester: number;
+}) {
+  return prisma.academicTerm.create({
+    data: {
+      academicYear: input.academicYear,
+      semester: input.semester,
+    },
+    select: {
+      id: true,
+      academicYear: true,
+      semester: true,
+      createdAt: true,
+    },
   });
 }
 

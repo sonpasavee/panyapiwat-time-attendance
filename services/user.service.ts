@@ -4,6 +4,8 @@ import type { Prisma } from "@/app/generated/prisma/client";
 import { hashPassword } from "@/lib/auth";
 import { randomBytes } from "node:crypto";
 import {
+  createAcademicTerm as createAcademicTermRecord,
+  withEnrollmentTransferTransaction,
   countUserAttendance,
   countUserLeaves,
   createUserByAdmin as createUserRecord,
@@ -59,6 +61,107 @@ export function updateUserProfile(
   },
 ) {
   return updateUserProfileRecord(id, input);
+}
+
+// create academic term record
+export function createAcademicTerm(input: {
+  academicYear: number;
+  semester: number;
+}) {
+  return createAcademicTermRecord(input);
+}
+
+export async function transferStudentsToAcademicTerm(
+  targetAcademicTermId: string,
+  input: {
+    sourceAcademicTermId: string;
+    userIds: string[];
+  },
+) {
+  if (input.sourceAcademicTermId === targetAcademicTermId) {
+    throw new ApiError(
+      400,
+      "Source and target terms must be different",
+      "INVALID_TERM_TRANSFER",
+    );
+  }
+
+  return withEnrollmentTransferTransaction(async (repository) => {
+    const terms = await repository.findTerms([
+      input.sourceAcademicTermId,
+      targetAcademicTermId,
+    ]);
+
+    if (terms.length !== 2) {
+      throw new ApiError(404, "Academic term not found", "NOT_FOUND");
+    }
+
+    const sourceEnrollments = await repository.listSourceEnrollments(
+      input.sourceAcademicTermId,
+      input.userIds,
+    );
+    const sourceUserIds = new Set(
+      sourceEnrollments.map((enrollment) => enrollment.userId),
+    );
+    const missingUserIds = input.userIds.filter((id) => !sourceUserIds.has(id));
+
+    if (missingUserIds.length > 0) {
+      throw new ApiError(
+        400,
+        "One or more selected students are not active in the source term",
+        "INVALID_SOURCE_STUDENTS",
+      );
+    }
+
+    const existingTarget = await repository.listTargetEnrollmentUserIds(
+      targetAcademicTermId,
+      input.userIds,
+    );
+    const existingTargetIds = new Set(
+      existingTarget.map((enrollment) => enrollment.userId),
+    );
+
+    const classGroupIds = new Map<string, string>();
+    const enrollmentData: Prisma.StudentEnrollmentCreateManyInput[] = [];
+
+    for (const enrollment of sourceEnrollments) {
+      if (existingTargetIds.has(enrollment.userId)) continue;
+
+      const group = enrollment.classGroup;
+      const key = JSON.stringify([
+        group.programLevel,
+        group.yearLevel,
+        group.section,
+      ]);
+
+      let classGroupId = classGroupIds.get(key);
+      if (!classGroupId) {
+        const classGroup = await repository.ensureTargetClassGroup(
+          targetAcademicTermId,
+          group,
+        );
+        classGroupId = classGroup.id;
+        classGroupIds.set(key, classGroupId);
+      }
+
+      enrollmentData.push({
+        userId: enrollment.userId,
+        academicTermId: targetAcademicTermId,
+        classGroupId,
+        branchId: enrollment.branchId,
+      });
+    }
+
+    const createdCount = enrollmentData.length
+      ? await repository.createEnrollments(enrollmentData)
+      : 0;
+
+    return {
+      targetAcademicTermId,
+      createdCount,
+      skippedCount: input.userIds.length - createdCount,
+    };
+  });
 }
 
 // ============================================

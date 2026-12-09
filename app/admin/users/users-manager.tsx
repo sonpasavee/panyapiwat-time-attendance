@@ -61,9 +61,9 @@ function splitFullName(value: string): [string, string] {
 }
 
 function nextAcademicTerm(academicYear: number, semester: number) {
-  return semester >= 3
-    ? { academicYear: academicYear + 1, semester: 1 }
-    : { academicYear, semester: semester + 1 };
+  return semester === 1
+    ? { academicYear, semester: 2 }
+    : { academicYear: academicYear + 1, semester: 1 };
 }
 
 async function readApiError(response: Response, fallback: string) {
@@ -1389,7 +1389,7 @@ export default function UsersManager({
                                 value={newSemester}
                                 onChange={(event) => setNewSemester(event.target.value)}
                               >
-                                {[1, 2, 3].map((semester) => <option key={semester} value={semester}>{semester}</option>)}
+                                {[1, 2].map((semester) => <option key={semester} value={semester}>{semester}</option>)}
                               </select>
                             </span>
                           </div>

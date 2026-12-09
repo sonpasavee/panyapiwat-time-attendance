@@ -13,7 +13,7 @@ const COLUMNS: Array<[string, string, string]> = [
   ["รหัสร้าน", "branchName", "สาขาที่ฝึกงาน"],
   ["ชั้น", "classGroup", "เช่น ปวช.1B หรือ ปวส.2A"],
   ["ปีการศึกษา", "academicYear", "เช่น 2569"],
-  ["ภาคเรียน", "semester", "1–3"],
+  ["ภาคเรียน", "semester", "1–2"],
 ];
 
 export default async function AdminImportPage() {
