@@ -12,6 +12,7 @@ import {
   listAdminAttendance,
 } from "@/services/attendance.service";
 import { getAcademicTerms, listShopCodes, listClassGroupFilters } from "@/services/user.service";
+import { defaultAcademicTermId } from "@/services/academic-term.logic";
 
 import Pager from "../../components/pager";
 import AttendanceManager, { type AttendanceRow } from "./attendance-manager";
@@ -83,7 +84,7 @@ export default async function AdminAttendancePage({
   const params = await searchParams;
   const terms = await getAcademicTerms();
   const requestedTerm = str(params.academicTermId);
-  const academicTermId = terms.some((term) => term.id === requestedTerm) ? requestedTerm : terms[0]?.id;
+  const academicTermId = defaultAcademicTermId(terms, requestedTerm);
 
   const raw: Record<string, string> = {};
   for (const key of ["q", "shopCode", "date", "sort", "gradeLevel", "section"] as const) {

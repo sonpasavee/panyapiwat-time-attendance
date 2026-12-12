@@ -5,6 +5,7 @@ import { requireAdminPage } from "@/lib/page-auth";
 import { formatSpent } from "@/lib/format";
 import { idSchema, monthYear } from "@/validators/api";
 import { getUserMonthlyDetail, listReportTerms } from "@/services/admin-report.service";
+import { defaultAcademicTermId } from "@/services/academic-term.logic";
 
 import ExportUserButton, {
   type UserExportRow,
@@ -68,9 +69,12 @@ export default async function AdminUserReportPage({
   let year = 0;
   const terms = await listReportTerms();
   const selectedTerm = first(query.termId)?.trim();
-  const termId = terms.some((term) => term.id === selectedTerm)
-    ? selectedTerm!
-    : terms[0]?.id;
+  const termId = defaultAcademicTermId(terms, selectedTerm);
+  const selectedTermRecord = terms.find((term) => term.id === termId);
+  const termDateRangeMissing = Boolean(
+    selectedTermRecord &&
+      (!selectedTermRecord.startDate || !selectedTermRecord.endDate),
+  );
   try {
     ({ month, year } = monthYear(
       new URLSearchParams({
@@ -146,8 +150,13 @@ export default async function AdminUserReportPage({
 
   return (
     <div className="flex flex-col gap-5">
+      {termDateRangeMissing ? (
+        <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          ยังไม่ได้กำหนดช่วงวันที่ของเทอมนี้ รายงานการลาจะยังไม่รวมวันลา
+        </p>
+      ) : null}
       <Link
-        href={`/admin/reports?view=monthly&month=${month}&year=${year}`}
+        href={`/admin/reports?view=monthly&month=${month}&year=${year}${termId ? `&termId=${encodeURIComponent(termId)}` : ""}`}
         className="inline-flex min-h-[44px] w-fit items-center gap-1 text-[15px] font-medium text-[#1750b8] no-underline hover:underline"
       >
         <ChevronLeftIcon />

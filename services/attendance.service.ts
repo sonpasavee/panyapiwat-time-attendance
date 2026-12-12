@@ -6,12 +6,14 @@ import {
   countAttendance,
   countMonthlyAttendanceDays as countMonthlyAttendanceDaysRecord,
   createAttendance,
+  findActiveAcademicTerm,
   findAdminAttendanceById,
   findAttendanceByIdAndUser,
   findAttendanceByUserAndDate,
   findAttendanceByUserAndDateWithMoney,
   findLatestOpenAttendance,
   findLatestOpenAttendanceWithMoney,
+  hasEnrollmentInAcademicTerm,
   listAdminAttendance as listAdminAttendanceRecords,
   listMyAttendance as listMyAttendanceRecords,
   listUserAttendance as listUserAttendanceRecords,
@@ -22,9 +24,13 @@ import { hideExpiredAttendancePhotos } from "@/lib/attendance-image-retention";
 import { deleteAttendanceImage, uploadAttendanceImage } from "@/lib/cloudinary";
 import { findLeaveCoveringDate } from "@/repositories/leave.repository";
 
-import { checkOutRuleError } from "@/services/attendance.logic";
-
-type MoneyType = "CASH" | "TRUEMONEY";
+import {
+  associateMoneyRowsWithAttendance,
+  buildMoneyRows,
+  checkInTermDateError,
+  checkOutRuleError,
+  resolveCheckInTerm,
+} from "@/services/attendance.logic";
 
 type MoneyInput = {
   cashAmount?: string;
@@ -35,14 +41,7 @@ type MoneyInput = {
 const MAX_OPEN_SHIFT_MS = 24 * 60 * 60 * 1000;
 
 function moneyRows(direction: "IN" | "OUT", input: MoneyInput) {
-  const rows = [
-    ...(input.cashAmount
-      ? [{ direction, amount: input.cashAmount, moneyType: "CASH" as MoneyType }]
-      : []),
-    ...(input.truemoneyAmount
-      ? [{ direction, amount: input.truemoneyAmount, moneyType: "TRUEMONEY" as MoneyType }]
-      : []),
-  ];
+  const rows = buildMoneyRows(direction, input);
 
   if (rows.length === 0) {
     throw new ApiError(
@@ -92,6 +91,57 @@ export async function checkIn(
     );
   }
 
+  const activeTerm = await findActiveAcademicTerm();
+  const termDateError = activeTerm
+    ? checkInTermDateError(workDate, activeTerm)
+    : null;
+
+  if (termDateError === "TERM_DATE_RANGE_NOT_SET") {
+    throw new ApiError(
+      409,
+      "เทอมที่เปิดใช้งานยังไม่ได้กำหนดวันเริ่มและวันสิ้นสุด กรุณาติดต่อผู้ดูแลระบบ",
+      termDateError,
+    );
+  }
+  if (termDateError === "TERM_NOT_STARTED") {
+    throw new ApiError(
+      409,
+      "เทอมที่เปิดใช้งานยังไม่เริ่ม ไม่สามารถเช็กอินได้",
+      termDateError,
+    );
+  }
+  if (termDateError === "TERM_ENDED") {
+    throw new ApiError(
+      409,
+      "เทอมที่เปิดใช้งานสิ้นสุดแล้ว ไม่สามารถเช็กอินได้",
+      termDateError,
+    );
+  }
+
+  const hasEnrollment = activeTerm
+    ? await hasEnrollmentInAcademicTerm(userId, activeTerm.id)
+    : false;
+  const termDecision = resolveCheckInTerm(
+    activeTerm?.id ?? null,
+    hasEnrollment,
+  );
+
+  if ("error" in termDecision) {
+    if (termDecision.error === "NO_ACTIVE_TERM") {
+      throw new ApiError(
+        409,
+        "ขณะนี้ยังไม่มีเทอมที่เปิดใช้งาน กรุณาติดต่อผู้ดูแลระบบ",
+        termDecision.error,
+      );
+    }
+
+    throw new ApiError(
+      403,
+      "คุณไม่มีรายชื่อในเทอมที่กำลังเปิดใช้งาน กรุณาติดต่อผู้ดูแลระบบ",
+      termDecision.error,
+    );
+  }
+
   let image:
     | {
         url: string;
@@ -107,6 +157,7 @@ export async function checkIn(
 
     return await createAttendance({
       userId,
+      academicTermId: termDecision.academicTermId,
       workDate,
       checkInAt: now,
       checkInPhotoUrl: image.url,
@@ -217,10 +268,10 @@ export async function checkOut(
         ),
       },
       (attendanceId) =>
-        moneyRows("OUT", input).map((row) => ({
+        associateMoneyRowsWithAttendance(
           attendanceId,
-          ...row,
-        })),
+          moneyRows("OUT", input),
+        ),
     );
     if (!attendance) {
       throw new ApiError(
@@ -247,6 +298,7 @@ export async function listMyAttendance(
   userId: string,
   where: {
     userId: string;
+    academicTermId?: string;
     workDate?: {
       gte: Date;
       lt: Date;
@@ -259,6 +311,9 @@ export async function listMyAttendance(
     where,
     {
       userId,
+      ...(where.academicTermId
+        ? { academicTermId: where.academicTermId }
+        : {}),
       ...(where.workDate ? { workDate: where.workDate } : {}),
     },
     skip,
@@ -401,6 +456,10 @@ export async function buildAdminAttendanceFilter(input: {
 }): Promise<Prisma.AttendanceWhereInput> {
   const conditions: Prisma.AttendanceWhereInput[] = [];
 
+  if (input.academicTermId) {
+    conditions.push({ academicTermId: input.academicTermId });
+  }
+
   if (input.date) {
     conditions.push({
       workDate: new Date(`${input.date}T00:00:00.000Z`),
@@ -421,13 +480,16 @@ export async function buildAdminAttendanceFilter(input: {
     if (input.today) conditions.push({ workDate: { lt: input.today } });
   }
 
-  const hasEnrollmentFilter = Boolean(input.shopCode || input.gradeLevel || input.section);
+  const hasEnrollmentFilter = Boolean(
+    input.shopCode || input.gradeLevel || input.section,
+  );
   const latestIds = !input.academicTermId && hasEnrollmentFilter
     ? await findUserIdsByLatestEnrollment({ branchName: input.shopCode, yearLevel: input.gradeLevel, section: input.section })
     : undefined;
   const userFilter: Prisma.UserScalarRelationFilter = {
     is: {
       ...(input.academicTermId
+        && hasEnrollmentFilter
         ? { enrollments: { some: {
             academicTermId: input.academicTermId,
             ...(input.shopCode ? { branch: { name: input.shopCode } } : {}),
@@ -436,7 +498,9 @@ export async function buildAdminAttendanceFilter(input: {
               ...(input.section ? { section: input.section } : {}),
             } } : {}),
           } } }
-        : latestIds ? { id: { in: latestIds } } : {}),
+        : !input.academicTermId && latestIds
+          ? { id: { in: latestIds } }
+          : {}),
       ...(input.query
         ? {
             OR: [

@@ -4,14 +4,18 @@ import { requireStudentPage } from "@/lib/page-auth";
 import { formatSpent } from "@/lib/format";
 import { monthYear } from "@/validators/api";
 import { getMyDailyMoney } from "@/services/money-tracker.service";
+import { getAcademicTerms } from "@/services/user.service";
+import { defaultAcademicTermId } from "@/services/academic-term.logic";
 
 import { Card } from "../../components/ui";
+import AutoSubmitFilterForm from "../../components/auto-submit-filter-form";
 
 export const instant = false;
 
 type SearchParams = {
   month?: string | string[];
   year?: string | string[];
+  academicTermId?: string | string[];
 };
 
 function first(value: string | string[] | undefined) {
@@ -47,18 +51,29 @@ function compactBaht(value: string) {
   });
 }
 
-function MonthNavigator({ month, year }: { month: number; year: number }) {
+function MonthNavigator({
+  month,
+  year,
+  academicTermId,
+}: {
+  month: number;
+  year: number;
+  academicTermId?: string;
+}) {
   const prev = month === 1 ? { month: 12, year: year - 1 } : { month: month - 1, year };
   const next = month === 12 ? { month: 1, year: year + 1 } : { month: month + 1, year };
   const arrow =
     "flex h-11 w-11 items-center justify-center rounded-full bg-[#eaf1ff] text-[#1750b8] hover:bg-[#dbe8ff]";
+  const termQuery = academicTermId
+    ? `&academicTermId=${encodeURIComponent(academicTermId)}`
+    : "";
   return (
     <nav
       aria-label="เปลี่ยนเดือน"
       className="card flex items-center gap-2 rounded-full py-1.5 pr-1.5 pl-1.5"
     >
       <Link
-        href={`/student/money?month=${prev.month}&year=${prev.year}`}
+        href={`/student/money?month=${prev.month}&year=${prev.year}${termQuery}`}
         aria-label="เดือนก่อนหน้า"
         className={arrow}
       >
@@ -68,7 +83,7 @@ function MonthNavigator({ month, year }: { month: number; year: number }) {
         {monthLong.format(new Date(year, month - 1, 1))}
       </span>
       <Link
-        href={`/student/money?month=${next.month}&year=${next.year}`}
+        href={`/student/money?month=${next.month}&year=${next.year}${termQuery}`}
         aria-label="เดือนถัดไป"
         className={arrow}
       >
@@ -120,6 +135,9 @@ export default async function StudentMoneyPage({
 }) {
   const session = await requireStudentPage();
   const params = await searchParams;
+  const terms = await getAcademicTerms();
+  const requestedTerm = first(params.academicTermId)?.trim();
+  const academicTermId = defaultAcademicTermId(terms, requestedTerm);
   const { month, year } = monthYear(
     new URLSearchParams({
       ...(first(params.month) ? { month: first(params.month)! } : {}),
@@ -127,7 +145,12 @@ export default async function StudentMoneyPage({
     }),
   );
 
-  const report = await getMyDailyMoney(session.id, month, year);
+  const report = await getMyDailyMoney(
+    session.id,
+    month,
+    year,
+    academicTermId,
+  );
   const monthSpent = formatSpent(report.stats.totalSpent);
   const monthSpentText = monthSpent.isGain
     ? `เงินเพิ่ม ฿${compactBaht(report.stats.totalSpent.slice(1))}`
@@ -142,8 +165,34 @@ export default async function StudentMoneyPage({
             ประวัติเงินเอาเข้า คงเหลือ และใช้ไปรายวัน
           </p>
         </div>
-        <MonthNavigator month={month} year={year} />
+        <MonthNavigator
+          month={month}
+          year={year}
+          academicTermId={academicTermId}
+        />
       </header>
+
+      {terms.length > 0 ? (
+        <AutoSubmitFilterForm method="get" className="flex flex-wrap items-center gap-3">
+          <input type="hidden" name="month" value={month} />
+          <input type="hidden" name="year" value={year} />
+          <label htmlFor="money-term" className="text-sm font-medium">
+            ภาคเรียน
+          </label>
+          <select
+            id="money-term"
+            name="academicTermId"
+            defaultValue={academicTermId}
+            className="input min-h-[44px] w-auto"
+          >
+            {terms.map((term) => (
+              <option key={term.id} value={term.id}>
+                ภาค {term.semester}/{term.academicYear}
+              </option>
+            ))}
+          </select>
+        </AutoSubmitFilterForm>
+      ) : null}
 
       <section aria-label="สรุปยอดเงินเดือนนี้" className="grid gap-4 sm:grid-cols-3">
         <StatCard

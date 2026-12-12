@@ -15,12 +15,20 @@ export async function GET(request: Request) {
     const userId = query.has("userId")
       ? idSchema.parse(query.get("userId"))
       : undefined;
+    const academicTermId = query.has("academicTermId")
+      ? idSchema.parse(query.get("academicTermId"))
+      : undefined;
     const where = await buildAdminMoneyFilter(month, year, {
       userId,
       shopCode: query.get("shopCode") ?? undefined,
-      academicTermId: query.get("academicTermId") ?? undefined,
+      academicTermId,
     });
-    const { items, total } = await listAdminMoneyEntries(where, skip, pageSize);
+    const { items, total } = await listAdminMoneyEntries(
+      where,
+      skip,
+      pageSize,
+      academicTermId,
+    );
     return json({
       month,
       year,

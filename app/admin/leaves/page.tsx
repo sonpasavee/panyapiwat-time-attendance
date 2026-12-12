@@ -13,6 +13,7 @@ import {
   listAdminLeaveUserIds,
   listAdminLeaves,
 } from "@/services/leave.service";
+import { defaultAcademicTermId } from "@/services/academic-term.logic";
 
 import LeavesManager, { type LeaveRow } from "./leaves-manager";
 import "./admin-leaves.css";
@@ -77,9 +78,11 @@ export default async function AdminLeavesPage({
   const params = await searchParams;
   const terms = await getAcademicTerms();
   const requestedTerm = first(params.academicTermId)?.trim();
-  const academicTermId = terms.some((term) => term.id === requestedTerm)
-    ? requestedTerm
-    : terms[0]?.id;
+  const academicTermId = defaultAcademicTermId(terms, requestedTerm);
+  const selectedTerm = terms.find((term) => term.id === academicTermId);
+  const termDateRangeMissing = Boolean(
+    selectedTerm && (!selectedTerm.startDate || !selectedTerm.endDate),
+  );
 
   const requestedView = first(params.view);
   const view = requestedView === "timeline"
@@ -235,6 +238,12 @@ export default async function AdminLeavesPage({
   });
 
   return (
+    <>
+    {termDateRangeMissing ? (
+      <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        ยังไม่ได้กำหนดช่วงวันที่ของเทอมนี้ รายการลาในหน้านี้จึงยังไม่แสดง
+      </p>
+    ) : null}
     <LeavesManager
       items={rows}
       view={view}
@@ -255,5 +264,6 @@ export default async function AdminLeavesPage({
       dateWindow={dateWindow}
       exportHref={`/api/admin/leaves/export?${exportParams.toString()}`}
     />
+    </>
   );
 }

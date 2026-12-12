@@ -2,6 +2,9 @@ import { requireAdminPage } from "@/lib/page-auth";
 import { buildUserFilter, getAcademicTerms, listUsers } from "@/services/user.service";
 import AcademicTermForm from "./academic-term-form";
 import EnrollmentTransferForm, { type TransferStudent } from "./enrollment-transfer-form";
+import TermSettings from "./term-settings";
+import YearPicker from "./year-picker";
+import { isAnnualPromotion } from "@/services/academic-term.logic";
 import "./terms.css";
 
 export const instant = false;
@@ -17,13 +20,22 @@ export default async function AdminTermsPage({ searchParams }: { searchParams: P
   const [params, terms] = await Promise.all([searchParams, getAcademicTerms()]);
   const targetTerm = terms.find(term => term.id === first(params.targetTermId)) ?? terms[0];
   const sourceTerms = targetTerm ? terms.filter(term => isEarlierTerm(term, targetTerm)) : [];
-  const preferredSource = targetTerm?.semester === 2
-    ? sourceTerms.find(term => term.academicYear === targetTerm.academicYear && term.semester === 1)
-    : undefined;
+  const preferredSource =
+    targetTerm?.semester === 2
+      ? sourceTerms.find(term => term.academicYear === targetTerm.academicYear && term.semester === 1)
+      : targetTerm?.semester === 1
+        ? sourceTerms.find(term => term.academicYear === targetTerm.academicYear - 1 && term.semester === 2)
+        : undefined;
   const requestedSourceId = first(params.sourceTermId);
   const sourceTerm = requestedSourceId !== undefined
     ? sourceTerms.find(term => term.id === requestedSourceId)
     : preferredSource;
+  const academicYear = targetTerm?.academicYear ?? terms[0]?.academicYear;
+  const yearTerms = terms
+    .filter(term => term.academicYear === academicYear)
+    .sort((a, b) => b.semester - a.semester);
+  const firstSemester = yearTerms.find(term => term.semester === 1);
+  const secondSemester = yearTerms.find(term => term.semester === 2);
 
   let students: TransferStudent[] = [];
   let alreadyEnrolledUserIds: string[] = [];
@@ -44,12 +56,41 @@ export default async function AdminTermsPage({ searchParams }: { searchParams: P
     }));
     alreadyEnrolledUserIds = targetRoster.items.map(student => student.id);
   }
+  const [firstSemesterRoster, secondSemesterRoster] = await Promise.all(
+    [firstSemester, secondSemester].map(async term => {
+      if (!term) return [];
+      const where = await buildUserFilter({ role: "STUDENT", academicTermId: term.id });
+      const roster = await listUsers({ ...where, isActive: true }, 0, 500, term.id);
+      return roster.items.map(student => student.id);
+    }),
+  );
+  const secondSemesterIds = new Set(secondSemesterRoster);
+  const waitingForSecondSemester = firstSemesterRoster.filter(id => !secondSemesterIds.has(id)).length;
+  const activeTermCount = yearTerms.filter(term => term.isActive).length;
 
   return <main className="terms-page">
     <header className="terms-header">
-      <h1>จัดการภาคเรียน</h1>
-      <p>สร้างเทอมและจัดรายชื่อนักศึกษาของแต่ละเทอม</p>
+      <div>
+        <h1>จัดการภาคเรียน</h1>
+        <p>สร้างเทอมและจัดรายชื่อนักศึกษาของแต่ละเทอม</p>
+      </div>
+      {academicYear && targetTerm ? <YearPicker
+        selectedTermId={targetTerm.id}
+        options={Array.from(new Set(terms.map(term => term.academicYear)))
+          .map(year => {
+            const yearTerms = terms.filter(term => term.academicYear === year);
+            const preferredTerm = yearTerms.find(term => term.semester === 2) ?? yearTerms[0];
+            return preferredTerm ? { id: preferredTerm.id, academicYear: year } : null;
+          })
+          .filter((option): option is { id: string; academicYear: number } => option !== null)}
+      /> : null}
     </header>
+    <section className="terms-stats" aria-label="สรุปภาคเรียน">
+      <article className="terms-stat"><span>ภาคเรียนทั้งหมด</span><strong>{yearTerms.length}</strong><small>ปีการศึกษา {academicYear ?? "—"}</small></article>
+      <article className="terms-stat"><span>เปิดใช้งานอยู่</span><strong>{activeTermCount}</strong><small>{activeTermCount ? "ภาคเรียนที่เปิดใช้งาน" : "ยังไม่มีเทอมที่เปิดใช้"}</small></article>
+      <article className="terms-stat"><span>นักศึกษาในเทอม 1/{academicYear ?? "—"}</span><strong>{firstSemesterRoster.length}</strong><small>คน</small></article>
+      <article className="terms-stat featured"><span>รอเพิ่มเข้าเทอม 2/{academicYear ?? "—"}</span><strong>{waitingForSecondSemester}</strong><small>เลือกนักศึกษาเพื่อเพิ่มเข้าเทอมปลายทาง</small></article>
+    </section>
     <div className="terms-layout">
       <section className="terms-card terms-roster">
         {terms.length > 0 ? <EnrollmentTransferForm
@@ -58,6 +99,7 @@ export default async function AdminTermsPage({ searchParams }: { searchParams: P
           targetTermLabel={targetTerm ? termLabel(targetTerm) : ""}
           sourceTermId={sourceTerm?.id ?? ""}
           sourceTermLabel={sourceTerm ? termLabel(sourceTerm) : ""}
+          isAnnualPromotion={Boolean(sourceTerm && targetTerm && isAnnualPromotion(sourceTerm, targetTerm))}
           sourceTerms={sourceTerms.map(term => ({ id: term.id, label: termLabel(term) }))}
           targetTerms={terms.map(term => ({ id: term.id, label: termLabel(term) }))}
           students={students}
@@ -65,18 +107,22 @@ export default async function AdminTermsPage({ searchParams }: { searchParams: P
         /> : <p className="terms-empty">ยังไม่มีภาคเรียน กรุณาสร้างภาคเรียนใหม่ก่อน</p>}
       </section>
       <aside className="terms-sidebar">
-        <section className="terms-card terms-create">
-          <h2>สร้างภาคเรียนใหม่</h2>
-          <p className="terms-muted">เพิ่มเทอมใหม่เข้าสู่ระบบจัดรายชื่อ</p>
-          <AcademicTermForm />
-        </section>
         <section className="terms-card terms-existing">
-          <h2>ภาคเรียนที่มีอยู่</h2>
-          {terms.length > 0 ? <ul>{terms.map(term => <li key={term.id}>
-            <span className="terms-calendar" aria-hidden="true">▦</span>
-            <strong>{termLabel(term)}</strong>
-            <span className="terms-badge">{term.semester === 1 ? "ต้นเทอม" : "ปลายเทอม"}</span>
-          </li>)}</ul> : <p className="terms-muted">ยังไม่มีภาคเรียน</p>}
+          <div className="terms-existing-heading">
+            <h2>ภาคเรียน</h2>
+            <p className="terms-muted">กำหนดช่วงวันเพื่อคำนวณวันลา</p>
+          </div>
+          {yearTerms.length > 0 ? <TermSettings terms={yearTerms.map(term => ({
+            id: term.id,
+            academicYear: term.academicYear,
+            semester: term.semester,
+            startDate: term.startDate?.toISOString().slice(0, 10) ?? null,
+            endDate: term.endDate?.toISOString().slice(0, 10) ?? null,
+            isActive: term.isActive,
+          }))} /> : <p className="terms-muted">ยังไม่มีภาคเรียน</p>}
+        </section>
+        <section className="terms-card terms-create">
+          <AcademicTermForm />
         </section>
       </aside>
     </div>

@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 type AttendanceFormProps = {
   action: "check-in" | "check-out";
   blockedMessage?: string;
+  compact?: boolean;
 };
 
 // โลโก้เงินสด: ธนบัตรสีเขียว (ตกแต่ง — label ของ input อ่านชื่อฟิลด์อยู่แล้ว)
@@ -35,15 +36,26 @@ function TrueMoneyLogo() {
   );
 }
 
+function photoInputSizeLabel(file?: File) {
+  if (!file) return "—";
+  const kilobytes = file.size / 1024;
+  return kilobytes >= 1024
+    ? `${(kilobytes / 1024).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(kilobytes))} KB`;
+}
+
 export default function AttendanceForm({
   action,
   blockedMessage,
+  compact = false,
 }: AttendanceFormProps) {
   const router = useRouter();
   const [photoName, setPhotoName] = useState("");
+  const [photoSize, setPhotoSize] = useState("");
   const [photoUrl, setPhotoUrl] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   const isCheckIn = action === "check-in";
 
@@ -93,33 +105,65 @@ export default function AttendanceForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4">
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div>
-          <span id={`${action}-photo-label`} className="field-label">
-            {isCheckIn ? "ถ่ายรูปเข้างาน" : "ถ่ายรูปออกงาน"}
-          </span>
-          <label
-            htmlFor={`${action}-image`}
-            aria-labelledby={`${action}-photo-label`}
-            className="mt-1.5 flex min-h-[200px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[14px] border-2 border-dashed border-[#b3c2d8] bg-[#f8fafd] px-4 py-6 text-center transition hover:border-[#1d63d8]"
-          >
-            {photoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={photoUrl}
-                alt="ตัวอย่างรูปที่แนบ"
-                className="max-h-40 rounded-lg object-contain"
-              />
-            ) : (
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#1d63d8" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.6" /></svg>
-            )}
-            <span className="text-[15px] font-semibold">
-              {photoName || (isCheckIn ? "ถ่ายรูปเข้างาน" : "ถ่ายรูปออกงาน")}
+    <form onSubmit={handleSubmit} className={compact ? "attendance-compact-form" : "mt-4 flex flex-col gap-4"}>
+      <div className={compact ? "grid grid-cols-2 gap-3" : "grid gap-5 sm:grid-cols-2"}>
+        <div className={compact ? "col-span-2" : ""}>
+          <div className={compact ? "attendance-compact-photo-heading" : ""}>
+            <span id={`${action}-photo-label`} className="field-label">
+              {isCheckIn ? "ถ่ายรูปเข้างาน" : "ถ่ายรูปออกงาน"}
             </span>
-            <span className="muted text-[13px]">ต้องแนบรูปก่อนยืนยัน</span>
-          </label>
+            {compact && <span className="attendance-compact-required">จำเป็นต้องแนบ</span>}
+          </div>
+          {compact ? (
+            <div className={`attendance-compact-photo${photoUrl ? " has-photo" : ""}`}>
+              {photoUrl ? (
+                <>
+                  <span className="attendance-compact-preview-wrap">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={photoUrl} alt="ตัวอย่างรูปที่แนบ" className="attendance-compact-preview" />
+                    <span className="attendance-compact-photo-check" aria-label="แนบรูปแล้ว">✓</span>
+                  </span>
+                  <span className="attendance-compact-photo-copy">
+                    <span className="attendance-compact-photo-ready">แนบรูปแล้ว · พร้อมยืนยัน</span>
+                    <strong>{photoName}</strong>
+                    <small>JPG / PNG · {photoSize}</small>
+                  </span>
+                  <span className="attendance-compact-photo-actions">
+                    <button type="button" onClick={() => { if (imageInputRef.current) { imageInputRef.current.removeAttribute("capture"); imageInputRef.current.click(); } }}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-5L4 8"/><path d="M4 4v4h4M4 13a8 8 0 0 0 14 5l2-2"/><path d="M20 20v-4h-4"/></svg>เปลี่ยนรูป</button>
+                    <button type="button" className="remove" aria-label="ลบรูปที่แนบ" onClick={() => {
+                      if (photoUrl) URL.revokeObjectURL(photoUrl);
+                      setPhotoUrl(""); setPhotoName(""); setPhotoSize("");
+                      if (imageInputRef.current) imageInputRef.current.value = "";
+                    }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6"/></svg></button>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="attendance-compact-camera-icon"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h3l1.5-2h8L18 7h2a1 1 0 0 1 1 1v10H3V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="12.5" r="3.5"/></svg></span>
+                  <span className="attendance-compact-photo-copy">
+                    <strong>{isCheckIn ? "ถ่ายรูปหรือแนบรูปเข้างาน" : "ถ่ายรูปหรือแนบรูปออกงาน"}</strong>
+                    <small>ต้องแนบรูปก่อนจึงจะยืนยัน{isCheckIn ? "เช็กอิน" : "เช็กเอาท์"}ได้</small>
+                    <small>รองรับ JPG, PNG ไม่เกิน 10 MB</small>
+                  </span>
+                  <span className="attendance-compact-photo-actions">
+                    <button type="button" className="take-photo" onClick={() => { if (imageInputRef.current) { imageInputRef.current.setAttribute("capture", "environment"); imageInputRef.current.click(); } }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h3l1.5-2h8L18 7h2a1 1 0 0 1 1 1v10H3V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="12.5" r="3.5"/></svg>ถ่ายรูป</button>
+                    <button type="button" onClick={() => { if (imageInputRef.current) { imageInputRef.current.removeAttribute("capture"); imageInputRef.current.click(); } }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>เลือกจากเครื่อง</button>
+                  </span>
+                </>
+              )}
+            </div>
+          ) : (
+            <label htmlFor={`${action}-image`} aria-labelledby={`${action}-photo-label`} className="mt-1.5 flex min-h-[200px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[14px] border-2 border-dashed border-[#b3c2d8] bg-[#f8fafd] px-4 py-6 text-center transition hover:border-[#1d63d8]">
+              {photoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photoUrl} alt="ตัวอย่างรูปที่แนบ" className="max-h-40 rounded-lg object-contain" />
+              ) : <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#1d63d8" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.6" /></svg>}
+              <span className="text-[15px] font-semibold">{photoName || (isCheckIn ? "ถ่ายรูปเข้างาน" : "ถ่ายรูปออกงาน")}</span>
+              <span className="muted text-[13px]">ต้องแนบรูปก่อนยืนยัน</span>
+            </label>
+          )}
           <input
+            ref={imageInputRef}
             id={`${action}-image`}
             name="image"
             type="file"
@@ -129,6 +173,7 @@ export default function AttendanceForm({
             onChange={(e) => {
               const file = e.target.files?.[0];
               setPhotoName(file?.name ?? "");
+              setPhotoSize(photoInputSizeLabel(file));
               setPhotoUrl((prev) => {
                 if (prev) URL.revokeObjectURL(prev);
                 return file ? URL.createObjectURL(file) : "";
@@ -137,14 +182,14 @@ export default function AttendanceForm({
           />
         </div>
 
-        <div className="flex flex-col gap-4">
+        <div className={compact ? "contents" : "flex flex-col gap-4"}>
           <div className="flex flex-col gap-1.5">
             <label htmlFor={`${action}-cashAmount`} className="field-label">
               {isCheckIn ? "เงินสดที่นำเข้า (บาท)" : "เงินสดคงเหลือ (บาท)"}
             </label>
-            <div className="flex h-[52px] items-center gap-2.5 rounded-xl border border-[#c3cfe0] bg-white px-3.5">
+            <div className={compact ? "attendance-compact-money" : "flex h-[52px] items-center gap-2.5 rounded-xl border border-[#c3cfe0] bg-white px-3.5"}>
               <span aria-hidden="true" className="flex flex-none items-center">
-                <CashLogo />
+                {compact ? <span className="text-sm">฿</span> : <CashLogo />}
               </span>
               <input
                 id={`${action}-cashAmount`}
@@ -153,7 +198,7 @@ export default function AttendanceForm({
                 inputMode="decimal"
                 maxLength={12}
                 placeholder="0.00"
-                className="w-full min-w-0 border-none bg-transparent text-lg font-semibold outline-none"
+                className={compact ? "attendance-compact-money-input" : "w-full min-w-0 border-none bg-transparent text-lg font-semibold outline-none"}
               />
             </div>
           </div>
@@ -162,9 +207,9 @@ export default function AttendanceForm({
             <label htmlFor={`${action}-truemoneyAmount`} className="field-label">
               {isCheckIn ? "TrueMoney ที่นำเข้า (บาท)" : "TrueMoney คงเหลือ (บาท)"}
             </label>
-            <div className="flex h-[52px] items-center gap-2.5 rounded-xl border border-[#c3cfe0] bg-white px-3.5">
+            <div className={compact ? "attendance-compact-money" : "flex h-[52px] items-center gap-2.5 rounded-xl border border-[#c3cfe0] bg-white px-3.5"}>
               <span aria-hidden="true" className="flex flex-none items-center">
-                <TrueMoneyLogo />
+                {compact ? <span className="text-sm">฿</span> : <TrueMoneyLogo />}
               </span>
               <input
                 id={`${action}-truemoneyAmount`}
@@ -173,14 +218,14 @@ export default function AttendanceForm({
                 inputMode="decimal"
                 maxLength={12}
                 placeholder="0.00"
-                className="w-full min-w-0 border-none bg-transparent text-lg font-semibold outline-none"
+                className={compact ? "attendance-compact-money-input" : "w-full min-w-0 border-none bg-transparent text-lg font-semibold outline-none"}
               />
             </div>
           </div>
         </div>
       </div>
 
-      <div className="flex flex-col gap-1.5">
+      <div className={compact ? "attendance-compact-note" : "flex flex-col gap-1.5"}>
         <label htmlFor={`${action}-note`} className="field-label">
           หมายเหตุ <span className="field-hint">(ไม่บังคับ)</span>
         </label>
@@ -190,7 +235,7 @@ export default function AttendanceForm({
           type="text"
           maxLength={1000}
           placeholder="พิมพ์ข้อความ"
-          className="input"
+          className={compact ? "input attendance-compact-note-input" : "input"}
         />
       </div>
 
@@ -205,10 +250,10 @@ export default function AttendanceForm({
 
       <button
         type="submit"
-        disabled={isSubmitting}
-        className="btn btn-primary btn-submit w-full"
+        disabled={isSubmitting || (compact && !photoName)}
+        className={compact ? "btn btn-primary attendance-compact-submit" : "btn btn-primary btn-submit w-full"}
       >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        {!compact && <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
         {isSubmitting
           ? "กำลังบันทึก…"
           : isCheckIn

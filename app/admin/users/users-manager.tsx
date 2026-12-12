@@ -29,11 +29,17 @@ type Stats = {
   active: number;
 };
 
+type EnrollmentCounts = {
+  currentTerm: number;
+  noEnrollment: number;
+};
+
 type Filters = {
   q: string;
   role: "" | "STUDENT" | "ADMIN";
   shopCode: string;
   academicTermId: string;
+  enrollmentView: "CURRENT_TERM" | "NO_ENROLLMENT";
   gradeLevel: string;
   section: string;
 };
@@ -265,6 +271,8 @@ function Switch({
 
 export default function UsersManager({
   initialUsers,
+  initialTotal,
+  enrollmentCounts,
   initialStats,
   initialFilters,
   shopOptions,
@@ -275,6 +283,8 @@ export default function UsersManager({
   totalPages,
 }: {
   initialUsers: ManagerUser[];
+  initialTotal: number;
+  enrollmentCounts: EnrollmentCounts;
   initialStats: Stats;
   initialFilters: Filters;
   shopOptions: string[];
@@ -292,6 +302,7 @@ export default function UsersManager({
   const [shopCode, setShopCode] = useState(initialFilters.shopCode);
   const [role, setRole] = useState<Filters["role"]>(initialFilters.role);
   const [academicTermId, setAcademicTermId] = useState(initialFilters.academicTermId);
+  const [enrollmentView, setEnrollmentView] = useState(initialFilters.enrollmentView);
   const [gradeLevel, setGradeLevel] = useState(initialFilters.gradeLevel);
   const [section, setSection] = useState(initialFilters.section);
   const [tableError, setTableError] = useState<string | null>(null);
@@ -424,6 +435,7 @@ export default function UsersManager({
     const shopValue = next.shopCode ?? shopCode;
     const gradeValue = next.gradeLevel ?? gradeLevel;
     const sectionValue = next.section ?? section;
+    const enrollmentViewValue = next.enrollmentView ?? enrollmentView;
     if (qValue.trim()) params.set("q", qValue.trim());
     if (roleValue) params.set("role", roleValue);
     if (shopValue.trim()) params.set("shopCode", shopValue.trim());
@@ -431,6 +443,9 @@ export default function UsersManager({
     if (sectionValue) params.set("section", sectionValue);
     const termId = next.academicTermId ?? academicTermId;
     if (termId) params.set("academicTermId", termId);
+    if (enrollmentViewValue !== "CURRENT_TERM") {
+      params.set("enrollmentView", enrollmentViewValue);
+    }
     const query = params.toString();
     startTransition(() => {
       router.push(query ? `/admin/users?${query}` : "/admin/users");
@@ -501,7 +516,9 @@ export default function UsersManager({
       if (!response.ok)
         throw new Error(await readApiError(response, "เพิ่มนักศึกษาไม่สำเร็จ"));
       const body = (await response.json()) as { user: ManagerUser };
-      setUsers((current) => [body.user, ...current]);
+      if (enrollmentView === "CURRENT_TERM") {
+        setUsers((current) => [body.user, ...current]);
+      }
       setStats((current) => ({
         total: current.total + 1,
         students: current.students + (body.user.role === "STUDENT" ? 1 : 0),
@@ -537,7 +554,7 @@ export default function UsersManager({
           lastName,
           studentId: formStudentId.trim() || null,
           employeeCode: formEmployeeCode.trim() || null,
-          ...(formRole === "STUDENT" ? { enrollment: {
+          ...(formRole === "STUDENT" && enrollmentView === "CURRENT_TERM" ? { enrollment: {
             branchName: formShopCode.trim(),
             programLevel: formProgramLevel.trim(),
             yearLevel: Number(formYearLevel),
@@ -553,9 +570,11 @@ export default function UsersManager({
         throw new Error(await readApiError(response, "บันทึกไม่สำเร็จ"));
       const body = (await response.json()) as { user: ManagerUser };
       const previous = editing;
-      setUsers((current) =>
-        current.map((item) => (item.id === previous.id ? body.user : item)),
-      );
+      if (enrollmentView === "CURRENT_TERM") {
+        setUsers((current) =>
+          current.map((item) => (item.id === previous.id ? body.user : item)),
+        );
+      }
       setStats((current) => ({
         ...current,
         students:
@@ -640,11 +659,10 @@ export default function UsersManager({
     }
   }
 
-  const rolePills: Array<{ value: Filters["role"]; label: string }> = [
-    { value: "", label: "ทั้งหมด" },
-    { value: "STUDENT", label: "ผู้ฝึกอาชีพ" },
-    { value: "ADMIN", label: "เจ้าหน้าที่" },
-  ];
+  const selectedTerm = termOptions.find((term) => term.id === academicTermId);
+  const selectedTermLabel = selectedTerm
+    ? `ภาคเรียน ${selectedTerm.semester}/${selectedTerm.academicYear}`
+    : "ภาคเรียนที่เลือก";
   const editAcademicYearOptions = [
     ...new Set([
       ...termOptions.map((term) => term.academicYear),
@@ -659,15 +677,17 @@ export default function UsersManager({
         formEmployeeCode !== (editing.employeeCode ?? ""),
         formRole !== editing.role,
         formActive !== editing.isActive,
-        formRole === "STUDENT" && formShopCode !== (editing.shopCode ?? ""),
-        formRole === "STUDENT" && formProgramLevel !== (editing.programLevel ?? "ปวช."),
-        formRole === "STUDENT" && formYearLevel !== String(editing.yearLevel ?? 1),
-        formRole === "STUDENT" && formSection !== (editing.section ?? "A"),
+        formRole === "STUDENT" && enrollmentView === "CURRENT_TERM" && formShopCode !== (editing.shopCode ?? ""),
+        formRole === "STUDENT" && enrollmentView === "CURRENT_TERM" && formProgramLevel !== (editing.programLevel ?? "ปวช."),
+        formRole === "STUDENT" && enrollmentView === "CURRENT_TERM" && formYearLevel !== String(editing.yearLevel ?? 1),
+        formRole === "STUDENT" && enrollmentView === "CURRENT_TERM" && formSection !== (editing.section ?? "A"),
         formRole === "STUDENT" &&
+        enrollmentView === "CURRENT_TERM" &&
           (editEnrollmentMode === "new"
             ? newAcademicYear !== String(editing.academicYear ?? new Date().getFullYear() + 543)
             : formAcademicYear !== String(editing.academicYear ?? new Date().getFullYear() + 543)),
         formRole === "STUDENT" &&
+        enrollmentView === "CURRENT_TERM" &&
           (editEnrollmentMode === "new"
             ? newSemester !== String(editing.semester ?? 1)
             : formSemester !== String(editing.semester ?? 1)),
@@ -680,8 +700,14 @@ export default function UsersManager({
     <div className="flex flex-col gap-6">
       <div className="users-head">
         <div>
-          <h1>นักศึกษา</h1>
-          <p>จัดการข้อมูลผู้ใช้ทั้งหมด ({stats.total} คน) · แก้ไขได้ทุกคน</p>
+          <h1>จัดการบัญชีผู้ใช้</h1>
+          <p>
+            บัญชีทั้งหมด {stats.total} คน (ทั้งระบบ) ·{" "}
+            {enrollmentView === "CURRENT_TERM"
+              ? `รายชื่อใน${selectedTermLabel}`
+              : `ผู้ฝึกอาชีพที่ยังไม่มีการลงทะเบียนใน${selectedTermLabel}`}{" "}
+            {initialTotal} รายการตามตัวกรอง
+          </p>
         </div>
         <div className="users-head-actions">
           <Link href="/admin/import" className="btn btn-outline">
@@ -697,7 +723,7 @@ export default function UsersManager({
       </div>
 
       <div className="users-stats">
-        <section className="card users-stat" aria-label="ผู้ใช้ทั้งหมด">
+        <section className="card users-stat" aria-label="ผู้ใช้ทั้งหมดทั้งระบบ">
           <span
             className="users-stat-icon"
             style={{ background: "#eaf1ff", color: "#1d63d8" }}
@@ -706,11 +732,11 @@ export default function UsersManager({
             <PersonIcon />
           </span>
           <div>
-            <p className="users-stat-label">ผู้ใช้ทั้งหมด</p>
+            <p className="users-stat-label">ผู้ใช้ทั้งหมด (ทั้งระบบ)</p>
             <p className="users-stat-value">{stats.total} คน</p>
           </div>
         </section>
-        <section className="card users-stat" aria-label="ผู้ฝึกอาชีพ">
+        <section className="card users-stat" aria-label="ผู้ฝึกอาชีพทั้งหมดทั้งระบบ">
           <span
             className="users-stat-icon"
             style={{ background: "#dcfce7", color: "#15803d" }}
@@ -719,11 +745,11 @@ export default function UsersManager({
             <GradIcon />
           </span>
           <div>
-            <p className="users-stat-label">ผู้ฝึกอาชีพ</p>
+            <p className="users-stat-label">ผู้ฝึกอาชีพ (บัญชี)</p>
             <p className="users-stat-value">{stats.students} คน</p>
           </div>
         </section>
-        <section className="card users-stat" aria-label="เจ้าหน้าที่">
+        <section className="card users-stat" aria-label="เจ้าหน้าที่ทั้งหมดทั้งระบบ">
           <span
             className="users-stat-icon"
             style={{ background: "#fef3c7", color: "#92400e" }}
@@ -732,11 +758,11 @@ export default function UsersManager({
             <CardIcon />
           </span>
           <div>
-            <p className="users-stat-label">เจ้าหน้าที่</p>
+            <p className="users-stat-label">เจ้าหน้าที่ (บัญชี)</p>
             <p className="users-stat-value">{stats.admins} คน</p>
           </div>
         </section>
-        <section className="card users-stat" aria-label="เปิดใช้งาน">
+        <section className="card users-stat" aria-label="บัญชีที่เปิดใช้งานทั้งระบบ">
           <span
             className="users-stat-icon"
             style={{ background: "#e6e6fa", color: "#3b3480" }}
@@ -745,116 +771,176 @@ export default function UsersManager({
             <CheckIcon />
           </span>
           <div>
-            <p className="users-stat-label">เปิดใช้งาน</p>
+            <p className="users-stat-label">บัญชีเปิดใช้งาน (ทั้งระบบ)</p>
             <p className="users-stat-value">{stats.active} คน</p>
           </div>
         </section>
       </div>
 
-      <div className="card users-filter" role="search" aria-busy={isPending}>
-        <div className="users-search">
-          <SearchIcon />
-          <label htmlFor="users-q" className="sr-only">
-            ค้นหาชื่อ / รหัส
-          </label>
-          <input
-            id="users-q"
-            type="search"
-            className="input"
-            placeholder="ค้นหาชื่อ / รหัส…"
-            value={q}
-            maxLength={100}
-            onChange={(event) => setQ(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter")
-                navigateWithFilters({ q, role, shopCode });
-            }}
-          />
-        </div>
-        <div className="users-shop">
-          <label htmlFor="users-term" className="sr-only">Academic term</label>
-          <span className="users-select-wrap">
-            <select
-              id="users-term"
-              className="users-select"
-              value={academicTermId}
-              onChange={(event) => {
-                const next = event.target.value;
-                setAcademicTermId(next);
-                setShopCode("");
-                setGradeLevel(""); setSection("");
-                navigateWithFilters({ q, role, shopCode: "", gradeLevel: "", section: "", academicTermId: next });
-              }}
-            >
-              {termOptions.map((term) => (
-                <option key={term.id} value={term.id}>{`ภาคเรียน ${term.semester}/${term.academicYear}`}</option>
-              ))}
-            </select>
-          </span>
-        </div>
-        <div className="users-shop">
-          <label htmlFor="users-year-level" className="sr-only">ชั้นปี</label>
-          <span className="users-select-wrap">
-            <select id="users-year-level" className="users-select" value={gradeLevel} onChange={(event) => {
-              const next = event.target.value; setGradeLevel(next);
-              navigateWithFilters({ gradeLevel: next, section: "" }); setSection("");
-            }}>
-              <option value="">ทุกชั้นปี</option>
-              {[...new Set(classGroupOptions.map((option) => option.yearLevel))].sort((a, b) => a - b).map((year) => <option key={year} value={year}>ปี {year}</option>)}
-            </select>
-          </span>
-        </div>
-        <div className="users-shop">
-          <label htmlFor="users-section" className="sr-only">ห้อง</label>
-          <span className="users-select-wrap">
-            <select id="users-section" className="users-select" value={section} onChange={(event) => {
-              const next = event.target.value; setSection(next); navigateWithFilters({ section: next });
-            }}>
-              <option value="">ทุกห้อง</option>
-              {[...new Set(classGroupOptions.filter((option) => !gradeLevel || option.yearLevel === Number(gradeLevel)).map((option) => option.section))].sort().map((room) => <option key={room} value={room}>ห้อง {room}</option>)}
-            </select>
-          </span>
-        </div>
-        <div className="users-shop">
-          <label htmlFor="users-shop" className="sr-only">
-            รหัสร้าน
-          </label>
-          <span className="users-select-wrap">
-            <select
-              id="users-shop"
-              className="users-select"
-              value={shopCode}
-              onChange={(event) => {
-                const next = event.target.value;
-                setShopCode(next);
-                navigateWithFilters({ q, role, shopCode: next });
-              }}
-            >
-              <option value="">รหัสร้าน (ทั้งหมด)</option>
-              {shopOptions.map((code) => (
-                <option key={code} value={code}>
-                  {code}
-                </option>
-              ))}
-            </select>
-          </span>
-        </div>        <div className="users-pills" role="group" aria-label="กรองตามบทบาท">
-          {rolePills.map((pill) => (
+      <section className="users-filter-panel" aria-busy={isPending}>
+        <div className="users-filter-top">
+          <div className="users-enrollment-tabs" role="tablist" aria-label="มุมมองการลงทะเบียน">
             <button
-              key={pill.label}
               type="button"
-              className="users-pill"
-              aria-pressed={role === pill.value}
+              role="tab"
+              aria-selected={enrollmentView === "CURRENT_TERM"}
+              className={enrollmentView === "CURRENT_TERM" ? "active" : ""}
               onClick={() => {
-                setRole(pill.value);
-                navigateWithFilters({ q, role: pill.value, shopCode });
+                setEnrollmentView("CURRENT_TERM");
+                navigateWithFilters({
+                  role,
+                  shopCode,
+                  gradeLevel,
+                  section,
+                  enrollmentView: "CURRENT_TERM",
+                });
               }}
             >
-              {pill.label}
+              ลงทะเบียนในเทอมนี้ <small>{enrollmentCounts.currentTerm}</small>
             </button>
-          ))}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={enrollmentView === "NO_ENROLLMENT"}
+              className={enrollmentView === "NO_ENROLLMENT" ? "active" : ""}
+              disabled={!academicTermId}
+              onClick={() => {
+                setEnrollmentView("NO_ENROLLMENT");
+                setRole("");
+                setShopCode("");
+                setGradeLevel("");
+                setSection("");
+                navigateWithFilters({
+                  role: "",
+                  shopCode: "",
+                  gradeLevel: "",
+                  section: "",
+                  enrollmentView: "NO_ENROLLMENT",
+                });
+              }}
+            >
+              ยังไม่มี enrollment <small>{enrollmentCounts.noEnrollment}</small>
+            </button>
+          </div>
+          <div className="users-term-control">
+            <label htmlFor="users-term">ภาคเรียน</label>
+            <span className="users-select-wrap">
+              <select
+                id="users-term"
+                className="users-select"
+                value={academicTermId}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setAcademicTermId(next);
+                  setShopCode("");
+                  setGradeLevel("");
+                  setSection("");
+                  navigateWithFilters({
+                    q,
+                    role,
+                    shopCode: "",
+                    gradeLevel: "",
+                    section: "",
+                    academicTermId: next,
+                  });
+                }}
+              >
+                {termOptions.map((term) => (
+                  <option key={term.id} value={term.id}>
+                    {`ภาคเรียน ${term.semester}/${term.academicYear}`}
+                  </option>
+                ))}
+              </select>
+            </span>
+          </div>
         </div>
-      </div>
+        <div className="users-filter-controls" role="search">
+          <div className="users-search">
+            <SearchIcon />
+            <label htmlFor="users-q" className="sr-only">ค้นหาชื่อ / รหัส</label>
+            <input
+              id="users-q"
+              type="search"
+              className="input"
+              placeholder="ค้นหาชื่อ / รหัส"
+              value={q}
+              maxLength={100}
+              onChange={(event) => setQ(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") navigateWithFilters({ q, role, shopCode });
+              }}
+            />
+          </div>
+          {enrollmentView === "CURRENT_TERM" ? (
+            <>
+              <div className="users-shop">
+                <label htmlFor="users-year-level" className="sr-only">ชั้นปี</label>
+                <span className="users-select-wrap">
+                  <select id="users-year-level" className="users-select" value={gradeLevel}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setGradeLevel(next);
+                      setSection("");
+                      navigateWithFilters({ gradeLevel: next, section: "" });
+                    }}>
+                    <option value="">ทุกชั้นปี</option>
+                    {[...new Set(classGroupOptions.map((option) => option.yearLevel))]
+                      .sort((a, b) => a - b)
+                      .map((year) => <option key={year} value={year}>ปี {year}</option>)}
+                  </select>
+                </span>
+              </div>
+              <div className="users-shop">
+                <label htmlFor="users-section" className="sr-only">ห้อง</label>
+                <span className="users-select-wrap">
+                  <select id="users-section" className="users-select" value={section}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setSection(next);
+                      navigateWithFilters({ section: next });
+                    }}>
+                    <option value="">ทุกห้อง</option>
+                    {[...new Set(classGroupOptions
+                      .filter((option) => !gradeLevel || option.yearLevel === Number(gradeLevel))
+                      .map((option) => option.section))]
+                      .sort()
+                      .map((room) => <option key={room} value={room}>ห้อง {room}</option>)}
+                  </select>
+                </span>
+              </div>
+              <div className="users-shop">
+                <label htmlFor="users-shop" className="sr-only">รหัสร้าน</label>
+                <span className="users-select-wrap">
+                  <select id="users-shop" className="users-select" value={shopCode}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setShopCode(next);
+                      navigateWithFilters({ shopCode: next });
+                    }}>
+                    <option value="">ทุกร้าน</option>
+                    {shopOptions.map((code) => <option key={code} value={code}>{code}</option>)}
+                  </select>
+                </span>
+              </div>
+              <div className="users-shop">
+                <label htmlFor="users-role" className="sr-only">บทบาท</label>
+                <span className="users-select-wrap">
+                  <select id="users-role" className="users-select" value={role}
+                    onChange={(event) => {
+                      const next = event.target.value as Filters["role"];
+                      setRole(next);
+                      navigateWithFilters({ role: next });
+                    }}>
+                    <option value="">ทุกบทบาท</option>
+                    <option value="STUDENT">ผู้ฝึกอาชีพ</option>
+                    <option value="ADMIN">เจ้าหน้าที่</option>
+                  </select>
+                </span>
+              </div>
+            </>
+          ) : null}
+        </div>
+      </section>
 
       <div className="card users-table-card">
         {tableError && (
@@ -867,17 +953,27 @@ export default function UsersManager({
           </p>
         )}
         {users.length === 0 ? (
-          <p className="muted px-6 py-6 text-sm">ไม่พบผู้ใช้ตามเงื่อนไข</p>
+          <p className="muted px-6 py-6 text-sm">
+            {enrollmentView === "NO_ENROLLMENT"
+              ? `ไม่พบบัญชีผู้ฝึกอาชีพที่ยังไม่มีการลงทะเบียนใน${selectedTermLabel}`
+              : "ไม่พบผู้ใช้ตามเงื่อนไข"}
+          </p>
         ) : (
           <div className="users-table-scroll">
             <table className="tbl">
-              <caption className="sr-only">รายชื่อผู้ใช้</caption>
+              <caption className="sr-only">
+                {enrollmentView === "CURRENT_TERM"
+                  ? `รายชื่อผู้ใช้ใน${selectedTermLabel}`
+                  : `บัญชีผู้ฝึกอาชีพที่ยังไม่มีการลงทะเบียนใน${selectedTermLabel}`}
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">ชื่อ</th>
                   <th scope="col">รหัสนักศึกษา</th>
                   <th scope="col">รหัสพนักงาน</th>
-                  <th scope="col">ร้าน</th>
+                  <th scope="col">
+                    {enrollmentView === "CURRENT_TERM" ? "ร้าน" : "สถานะการลงทะเบียน"}
+                  </th>
                   <th scope="col">บทบาท</th>
                   <th scope="col">สถานะ</th>
                   <th scope="col">
@@ -905,6 +1001,10 @@ export default function UsersManager({
                     <td>
                       {user.shopCode ? (
                         <span className="users-chip">{user.shopCode}</span>
+                      ) : enrollmentView === "NO_ENROLLMENT" && user.role === "STUDENT" ? (
+                        <span className="muted text-xs">
+                          ยังไม่มีการลงทะเบียนใน{selectedTermLabel}
+                        </span>
                       ) : (
                         "–"
                       )}
@@ -960,7 +1060,7 @@ export default function UsersManager({
           page={page}
           totalPages={totalPages}
           numbered
-          summary={`ทั้งหมด ${stats.total} คน`}
+          summary={`ผลลัพธ์ ${initialTotal} รายการ`}
         />
       </div>
 
@@ -1072,7 +1172,7 @@ export default function UsersManager({
                     <input className="input" value={formProgramLevel} onChange={(e) => setFormProgramLevel(e.target.value)} placeholder="ปวช." />
                   </label>
                   <label className="users-field">ชั้นปี
-                    <input className="input" type="number" min={1} max={20} value={formYearLevel} onChange={(e) => setFormYearLevel(e.target.value)} />
+                    <input className="input" type="number" min={1} max={3} value={formYearLevel} onChange={(e) => setFormYearLevel(e.target.value)} />
                   </label>
                   <label className="users-field">ห้อง
                     <input className="input" value={formSection} onChange={(e) => setFormSection(e.target.value)} />
@@ -1210,6 +1310,11 @@ export default function UsersManager({
             </div>
 
             <div className="users-edit-scroll">
+              {enrollmentView === "NO_ENROLLMENT" && formRole === "STUDENT" && (
+                <div className="users-edit-info" role="note">
+                  ยังไม่มีการลงทะเบียนในภาคเรียนที่เลือก การบันทึกจากมุมมองนี้จะไม่เปลี่ยนข้อมูลการลงทะเบียน
+                </div>
+              )}
               <div className="users-edit-grid">
                 <div className="users-edit-column">
                   <section className="users-edit-card">
@@ -1255,7 +1360,7 @@ export default function UsersManager({
                     </div>
                   </section>
 
-                  <section className="users-edit-card">
+                  {enrollmentView === "CURRENT_TERM" && <section className="users-edit-card">
                     <div className="users-edit-card-title">
                       <span className="users-edit-icon"><CardIcon /></span>
                       <div>
@@ -1277,7 +1382,7 @@ export default function UsersManager({
                         {shopOptions.map((code) => <option key={code} value={code} />)}
                       </datalist>
                     </div>
-                  </section>
+                  </section>}
 
                   <section className="users-edit-card">
                     <div className="users-edit-card-title">
@@ -1323,7 +1428,7 @@ export default function UsersManager({
                   </section>
                 </div>
 
-                {formRole === "STUDENT" && (
+                {formRole === "STUDENT" && enrollmentView === "CURRENT_TERM" && (
                   <section className="users-edit-card users-edit-education">
                     <div className="users-edit-card-title">
                       <span className="users-edit-icon"><GradIcon /></span>
@@ -1411,7 +1516,7 @@ export default function UsersManager({
                           className="input"
                           type="number"
                           min={1}
-                          max={20}
+                          max={3}
                           value={formYearLevel}
                           onChange={(event) => setFormYearLevel(event.target.value)}
                         />

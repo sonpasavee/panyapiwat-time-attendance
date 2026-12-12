@@ -9,6 +9,23 @@ export function createAttendance(data: Prisma.AttendanceCreateArgs["data"]) {
   });
 }
 
+export function findActiveAcademicTerm() {
+  return prisma.academicTerm.findFirst({
+    where: { isActive: true },
+    select: { id: true, startDate: true, endDate: true },
+  });
+}
+
+export function hasEnrollmentInAcademicTerm(
+  userId: string,
+  academicTermId: string,
+) {
+  return prisma.studentEnrollment.findUnique({
+    where: { userId_academicTermId: { userId, academicTermId } },
+    select: { id: true },
+  }).then(Boolean);
+}
+
 export function findAttendanceByUserAndDate(userId: string, workDate: Date) {
   return prisma.attendance.findUnique({
     where: { userId_workDate: { userId, workDate } },
@@ -146,10 +163,10 @@ export function countMonthlyAttendanceDays(range: {
     by: ["userId"],
     where: {
       workDate: range,
+      ...(academicTermId ? { academicTermId } : {}),
       user: {
         role: "STUDENT",
         isActive: true,
-        ...(academicTermId ? { enrollments: { some: { academicTermId } } } : {}),
       },
     },
     _count: { _all: true },

@@ -7,7 +7,7 @@ import {
 } from "@/validators/api";
 
 type Context = {
-  params: Promise<{ targetTermId: string }>;
+  params: Promise<{ termId: string }>;
 };
 
 export async function POST(request: Request, context: Context) {
@@ -15,11 +15,11 @@ export async function POST(request: Request, context: Context) {
     requireSameOrigin(request);
     await requireUser("ADMIN");
 
-    const { targetTermId } = await context.params;
-    const targetId = idSchema.parse(targetTermId);
+    const { termId } = await context.params;
+    const id = idSchema.parse(termId);
     const input = enrollmentTransferSchema.parse(await request.json());
 
-    const result = await transferStudentsToAcademicTerm(targetId, input);
+    const result = await transferStudentsToAcademicTerm(id, input);
     return json(result);
   } catch (error) {
     return handleError(error);

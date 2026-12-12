@@ -4,7 +4,15 @@ import type { Prisma } from "@/app/generated/prisma/client";
 import { hashPassword } from "@/lib/auth";
 import { randomBytes } from "node:crypto";
 import {
+  isAnnualPromotion,
+  resolveAnnualPromotionClassGroup,
+} from "@/services/academic-term.logic";
+
+import {
   createAcademicTerm as createAcademicTermRecord,
+  activateAcademicTerm as activateAcademicTermRecord,
+  deactivateAcademicTerm as deactivateAcademicTermRecord,
+  updateAcademicTermDateRange as updateAcademicTermDateRangeRecord,
   withEnrollmentTransferTransaction,
   countUserAttendance,
   countUserLeaves,
@@ -71,11 +79,82 @@ export function createAcademicTerm(input: {
   return createAcademicTermRecord(input);
 }
 
+export async function updateAcademicTermDateRange(
+  id: string,
+  input: { startDate: string | null; endDate: string | null },
+) {
+  const result = await updateAcademicTermDateRangeRecord(id, {
+    startDate: input.startDate
+      ? new Date(`${input.startDate}T00:00:00.000Z`)
+      : null,
+    endDate: input.endDate
+      ? new Date(`${input.endDate}T00:00:00.000Z`)
+      : null,
+  });
+
+  if (result.kind === "not_found") {
+    throw new ApiError(404, "Academic term not found", "NOT_FOUND");
+  }
+  if (result.kind === "active_term_dates_required") {
+    throw new ApiError(
+      409,
+      "The active term must have both start and end dates",
+      "TERM_DATES_REQUIRED",
+    );
+  }
+  if (result.kind === "term_date_overlap") {
+    throw new ApiError(
+      409,
+      "This date range overlaps another academic term",
+      "TERM_DATE_RANGE_OVERLAP",
+    );
+  }
+
+  return result.term;
+}
+
+export async function activateAcademicTerm(id: string) {
+  const result = await activateAcademicTermRecord(id);
+
+  if (result.kind === "not_found") {
+    throw new ApiError(404, "Academic term not found", "NOT_FOUND");
+  }
+  if (result.kind === "term_dates_required") {
+    throw new ApiError(
+      409,
+      "Set the term start and end dates before activating it",
+      "TERM_DATES_REQUIRED",
+    );
+  }
+
+  return result.term;
+}
+
+export async function deactivateAcademicTerm(id: string) {
+  try {
+    return await deactivateAcademicTermRecord(id);
+  } catch (error) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? (error as { code?: unknown }).code
+        : undefined;
+    if (code === "P2025") {
+      throw new ApiError(404, "Academic term not found", "NOT_FOUND");
+    }
+    throw error;
+  }
+}
+
 export async function transferStudentsToAcademicTerm(
   targetAcademicTermId: string,
   input: {
     sourceAcademicTermId: string;
     userIds: string[];
+    studentOverrides?: Array<{
+      userId: string;
+      yearLevel: number;
+      section: string;
+    }>;
   },
 ) {
   if (input.sourceAcademicTermId === targetAcademicTermId) {
@@ -96,6 +175,24 @@ export async function transferStudentsToAcademicTerm(
       throw new ApiError(404, "Academic term not found", "NOT_FOUND");
     }
 
+    const sourceTerm = terms.find(
+      (term) => term.id === input.sourceAcademicTermId,
+    );
+    const targetTerm = terms.find(
+      (term) => term.id === targetAcademicTermId,
+    );
+    if (!sourceTerm || !targetTerm) {
+      throw new ApiError(404, "Academic term not found", "NOT_FOUND");
+    }
+    const annualPromotion = isAnnualPromotion(sourceTerm, targetTerm);
+    if (input.studentOverrides && !annualPromotion) {
+      throw new ApiError(
+        400,
+        "Student overrides are only allowed for a next-year promotion",
+        "INVALID_TERM_PROMOTION",
+      );
+    }
+
     const sourceEnrollments = await repository.listSourceEnrollments(
       input.sourceAcademicTermId,
       input.userIds,
@@ -113,6 +210,13 @@ export async function transferStudentsToAcademicTerm(
       );
     }
 
+    const overrides = new Map(
+      (input.studentOverrides ?? []).map((override) => [
+        override.userId,
+        override,
+      ]),
+    );
+
     const existingTarget = await repository.listTargetEnrollmentUserIds(
       targetAcademicTermId,
       input.userIds,
@@ -120,14 +224,40 @@ export async function transferStudentsToAcademicTerm(
     const existingTargetIds = new Set(
       existingTarget.map((enrollment) => enrollment.userId),
     );
+    const plannedEnrollments = sourceEnrollments
+      .filter((enrollment) => !existingTargetIds.has(enrollment.userId))
+      .map((enrollment) => {
+        const sourceGroup = enrollment.classGroup;
+        const override = overrides.get(enrollment.userId);
+        if (!annualPromotion) {
+          return {
+            userId: enrollment.userId,
+            branchId: enrollment.branchId,
+            group: sourceGroup,
+          };
+        }
+
+        const group = resolveAnnualPromotionClassGroup(sourceGroup, override);
+        if (group === null) {
+          throw new ApiError(
+            400,
+            "Year 3 students and invalid year levels cannot be transferred to the next academic year",
+            "YEAR_LEVEL_NOT_PROMOTABLE",
+          );
+        }
+
+        return {
+          userId: enrollment.userId,
+          branchId: enrollment.branchId,
+          group,
+        };
+      });
 
     const classGroupIds = new Map<string, string>();
     const enrollmentData: Prisma.StudentEnrollmentCreateManyInput[] = [];
 
-    for (const enrollment of sourceEnrollments) {
-      if (existingTargetIds.has(enrollment.userId)) continue;
-
-      const group = enrollment.classGroup;
+    for (const enrollment of plannedEnrollments) {
+      const { group } = enrollment;
       const key = JSON.stringify([
         group.programLevel,
         group.yearLevel,
@@ -527,46 +657,54 @@ export async function buildUserFilter(input: {
   gradeLevel?: number;
   section?: string;
   academicTermId?: string;
+  enrollmentView?: "CURRENT_TERM" | "NO_ENROLLMENT";
   query?: string;
 }) {
   const conditions: Prisma.UserWhereInput[] = [];
 
-  if (input.role) {
-    conditions.push({ role: input.role });
-  }
-
-  if (input.academicTermId) {
-    const enrollmentFilter: Prisma.StudentEnrollmentWhereInput = {
-      academicTermId: input.academicTermId,
-      ...(input.shopCode ? { branch: { name: input.shopCode } } : {}),
-      ...(input.gradeLevel || input.section
-        ? {
-            classGroup: {
-              ...(input.gradeLevel ? { yearLevel: input.gradeLevel } : {}),
-              ...(input.section ? { section: input.section } : {}),
-            },
-          }
-        : {}),
-    };
-
-    if (input.role === "STUDENT") {
-      conditions.push({ enrollments: { some: enrollmentFilter } });
-    } else if (input.role !== "ADMIN") {
-      // ADMIN ไม่มี enrollment จึงต้องไม่ถูกกรองออกจากหน้ารวม
-      conditions.push({
-        OR: [
-          { role: "ADMIN" },
-          { enrollments: { some: enrollmentFilter } },
-        ],
-      });
-    }
-  } else if (input.shopCode || input.gradeLevel || input.section) {
-    const latestEnrollmentUserIds = await findUserIdsByLatestEnrollment({
-      branchName: input.shopCode,
-      yearLevel: input.gradeLevel,
-      section: input.section,
+  if (input.academicTermId && input.enrollmentView === "NO_ENROLLMENT") {
+    conditions.push({ role: "STUDENT" });
+    conditions.push({
+      enrollments: { none: { academicTermId: input.academicTermId } },
     });
-    conditions.push({ id: { in: latestEnrollmentUserIds } });
+  } else {
+    if (input.role) {
+      conditions.push({ role: input.role });
+    }
+
+    if (input.academicTermId) {
+      const enrollmentFilter: Prisma.StudentEnrollmentWhereInput = {
+        academicTermId: input.academicTermId,
+        ...(input.shopCode ? { branch: { name: input.shopCode } } : {}),
+        ...(input.gradeLevel || input.section
+          ? {
+              classGroup: {
+                ...(input.gradeLevel ? { yearLevel: input.gradeLevel } : {}),
+                ...(input.section ? { section: input.section } : {}),
+              },
+            }
+          : {}),
+      };
+
+      if (input.role === "STUDENT") {
+        conditions.push({ enrollments: { some: enrollmentFilter } });
+      } else if (input.role !== "ADMIN") {
+        // ADMIN ไม่มี enrollment จึงต้องไม่ถูกกรองออกจากหน้ารวม
+        conditions.push({
+          OR: [
+            { role: "ADMIN" },
+            { enrollments: { some: enrollmentFilter } },
+          ],
+        });
+      }
+    } else if (input.shopCode || input.gradeLevel || input.section) {
+      const latestEnrollmentUserIds = await findUserIdsByLatestEnrollment({
+        branchName: input.shopCode,
+        yearLevel: input.gradeLevel,
+        section: input.section,
+      });
+      conditions.push({ id: { in: latestEnrollmentUserIds } });
+    }
   }
 
   if (input.query) {

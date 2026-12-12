@@ -188,7 +188,7 @@ function validate(rows: ParsedRow[]): ParsedRow[] {
     if (!row.branchName || row.branchName.length > 120) errors.push("กรุณาระบุสาขาร้านไม่เกิน 120 ตัวอักษร");
     if (!row.programLevel || row.programLevel.length > 40) errors.push("กรุณาระบุระดับการศึกษาไม่เกิน 40 ตัวอักษร");
     const yearLevel = Number(row.yearLevel);
-    if (!Number.isInteger(yearLevel) || yearLevel < 1 || yearLevel > 20) errors.push("ชั้นปีต้องเป็นเลข 1–20");
+    if (!Number.isInteger(yearLevel) || yearLevel < 1 || yearLevel > 3) errors.push("ชั้นปีต้องเป็นเลข 1–3");
     if (!row.section || row.section.length > 40) errors.push("กรุณาระบุห้องไม่เกิน 40 ตัวอักษร");
     const academicYear = Number(row.academicYear);
     if (!Number.isInteger(academicYear) || academicYear < 2000 || academicYear > 2700) errors.push("ปีการศึกษาไม่ถูกต้อง");

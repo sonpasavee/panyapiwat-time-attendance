@@ -7,12 +7,10 @@ import {
   formatTime,
 } from "@/lib/format";
 import { monthYear } from "@/validators/api";
-import { monthRange } from "@/lib/time";
 import { getAcademicTerms, listShopCodes, listClassGroupFilters, listUsers } from "@/services/user.service";
 import { buildUserFilter } from "@/services/user.service";
 import {
   buildAdminAttendanceFilter,
-  countMonthlyAttendanceDays,
   listAdminAttendance,
 } from "@/services/attendance.service";
 import { buildAdminLeaveFilter, listAdminLeaves } from "@/services/leave.service";
@@ -20,11 +18,8 @@ import {
   buildAdminMoneyFilter,
   sumAdminMoneyEntries,
 } from "@/services/money-tracker.service";
-import {
-  amountToCents,
-  summarizeDailyMoney,
-} from "@/services/money-tracker.logic";
-import { calculateShopAttendanceRates } from "@/services/shop-attendance-rate.service";
+import { amountToCents } from "@/services/money-tracker.logic";
+import { defaultAcademicTermId } from "@/services/academic-term.logic";
 
 import ExportCsvButton from "../components/export-csv-button";
 import ShopSelect from "./shop-select";
@@ -64,14 +59,6 @@ const dayNumFmt = new Intl.DateTimeFormat("th-TH", {
   timeZone: "Asia/Bangkok",
   day: "numeric",
 });
-const monthShortFmt = new Intl.DateTimeFormat("th-TH", {
-  timeZone: "Asia/Bangkok",
-  month: "short",
-});
-const yearFmt = new Intl.DateTimeFormat("th-TH", {
-  timeZone: "Asia/Bangkok",
-  year: "numeric",
-});
 
 function fmtHours(minutes: number | null | undefined) {
   if (minutes == null) return null;
@@ -87,7 +74,7 @@ export default async function AdminOverviewPage({
   const params = await searchParams;
   const terms = await getAcademicTerms();
   const requestedTerm = first(params.academicTermId)?.trim();
-  const academicTermId = terms.some((term) => term.id === requestedTerm) ? requestedTerm : terms[0]?.id;
+  const academicTermId = defaultAcademicTermId(terms, requestedTerm);
   const shopCode = first(params.shopCode)?.trim() || "";
   const gradeRaw = first(params.gradeLevel)?.trim();
   const gradeLevel = gradeRaw && /^\d+$/.test(gradeRaw) ? Number(gradeRaw) : undefined;
@@ -96,13 +83,14 @@ export default async function AdminOverviewPage({
 
   const todayKey = bangkokDateKey();
   const todayDate = new Date(`${todayKey}T00:00:00.000Z`);
-  const yesterday = new Date(todayDate);
-  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
-  const yesterdayKey = yesterday.toISOString().slice(0, 10);
+  const recentStart = new Date(todayDate);
+  recentStart.setUTCDate(recentStart.getUTCDate() - 13);
+  const tomorrow = new Date(todayDate);
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   const { month: curMonth, year: curYear } = monthYear(new URLSearchParams());
   const rosterWhere = await buildUserFilter({ role: "STUDENT" });
 
-  const [students, todayAtt, todayLeaves, missedOut, yesterdayAtt, monthAttendanceDays, monthMoneyTotals] =
+  const [students, todayAtt, todayLeaves, monthMoneyTotals, recentAttendance] =
     await Promise.all([
       listUsers({ ...rosterWhere, isActive: true, ...(academicTermId ? { enrollments: { some: { academicTermId } } } : {}) }, 0, 500, academicTermId),
       listAdminAttendance(
@@ -133,36 +121,21 @@ export default async function AdminOverviewPage({
         500,
         academicTermId,
       ),
-      listAdminAttendance(
-        await buildAdminAttendanceFilter({
-          date: yesterdayKey,
-          status: "checked-in",
-          shopCode,
-          gradeLevel,
-          section,
-          academicTermId,
-        }),
-        0,
-        100,
-        "asc",
-        academicTermId,
-      ),
-      listAdminAttendance(
-        await buildAdminAttendanceFilter({
-          date: yesterdayKey,
-          shopCode,
-          gradeLevel,
-          section,
-          academicTermId,
-        }),
-        0,
-        1000,
-        "asc",
-        academicTermId,
-      ),
-      countMonthlyAttendanceDays(monthRange(curYear, curMonth), academicTermId),
       sumAdminMoneyEntries(
         await buildAdminMoneyFilter(curMonth, curYear, { academicTermId }),
+      ),
+      listAdminAttendance(
+        await buildAdminAttendanceFilter({
+          monthRange: { gte: recentStart, lt: tomorrow },
+          shopCode,
+          gradeLevel,
+          section,
+          academicTermId,
+        }),
+        0,
+        5000,
+        "asc",
+        academicTermId,
       ),
     ]);
 
@@ -175,7 +148,9 @@ export default async function AdminOverviewPage({
   type Row = {
     id: string;
     name: string;
+    studentId: string;
     shop: string;
+    grade: string;
     checkIn: string;
     checkOut: string;
     hours: string | null;
@@ -200,7 +175,9 @@ export default async function AdminOverviewPage({
     return {
       id: u.id,
       name: `${u.firstName} ${u.lastName}`,
+      studentId: u.studentId ?? "–",
       shop: u.shopCode ?? "–",
+      grade: u.yearLevel ? String(u.yearLevel) : "–",
       checkIn: att ? formatTime(att.checkInAt) : "–",
       checkOut: att?.checkOutAt ? formatTime(att.checkOutAt) : "–",
       hours,
@@ -210,6 +187,8 @@ export default async function AdminOverviewPage({
   });
 
   const checkedIn = allRows.filter((r) => r.status === "done" || r.status === "working").length;
+  const workingCount = allRows.filter((r) => r.status === "working").length;
+  const checkedOutCount = allRows.filter((r) => r.status === "done").length;
   const onLeave = allRows.filter((r) => r.status.startsWith("leave")).length;
   const notIn = allRows.length - checkedIn - onLeave;
   const pct1 = (n: number) =>
@@ -222,44 +201,6 @@ export default async function AdminOverviewPage({
     return true;
   };
   const filtered = allRows.filter(matchStatus);
-  const shown = filtered.slice(0, 7);
-
-  // ข้อมูลเงินไม่ครบ = เช็กเอาท์แล้วแต่สรุปยอดรายวันไม่ได้
-  const incompleteMoney = yesterdayAtt.items.filter(
-    (a) => a.checkOutAt && !summarizeDailyMoney(a.money).complete,
-  ).length;
-
-  // อัตราเข้างานรายร้านของเดือนนี้:
-  // วันทำงานที่ distinct (คน, วัน) / (นักศึกษาในร้าน × วันจันทร์–ศุกร์ที่พ้นมาแล้วของเดือน)
-  const elapsedWeekdays = (() => {
-    const todayDay = todayDate.getUTCDate();
-    let count = 0;
-    for (let d = 1; d <= todayDay; d += 1) {
-      const dow = new Date(Date.UTC(curYear, curMonth - 1, d)).getUTCDay();
-      if (dow >= 1 && dow <= 5) count += 1;
-    }
-    return Math.max(count, 1);
-  })();
-  const ratesForSelectedStudents = calculateShopAttendanceRates(inScope, monthAttendanceDays, elapsedWeekdays);
-  const shopRates = ratesForSelectedStudents.rates.filter((row) => !shopCode || row.shop === shopCode);
-  const avgRate = shopCode ? shopRates[0]?.rate ?? 0 : ratesForSelectedStudents.avgRate;
-  const minRate = Math.min(...shopRates.map((r) => r.rate), 100);
-  const renderShopRate = (r: (typeof shopRates)[number]) => (
-    <div key={r.shop} className="ov-shopbar">
-      <span className="muted font-medium" title={r.shop}>{r.shop}</span>
-      <span className="ov-shopbar-track" aria-label={`อัตราเข้างาน ${r.rate}%`}>
-        <span
-          className="ov-shopbar-fill"
-          style={{
-            width: `${r.rate}%`,
-            background: r.rate === minRate && shopRates.length > 1 ? "#f59e0b" : "#1d63d8",
-          }}
-        />
-      </span>
-      <span className="text-right font-bold tabular-nums">{r.rate}%</span>
-    </div>
-  );
-
   // การเงินเดือนนี้
   let inCents = 0;
   let outCents = 0;
@@ -270,9 +211,6 @@ export default async function AdminOverviewPage({
   }
   const spentCents = inCents - outCents;
   const spentPct = inCents === 0 ? 0 : Math.max(0, Math.round((spentCents / inCents) * 100));
-  const baht = (c: number) =>
-    `฿${Math.round(c / 100).toLocaleString("en-US")}`;
-
   const linkBase: Record<string, string> = {
     ...(academicTermId ? { academicTermId } : {}),
     ...(shopCode ? { shopCode } : {}),
@@ -283,272 +221,111 @@ export default async function AdminOverviewPage({
   const pillHref = (value: string) =>
     `/admin?${new URLSearchParams(value === "all" ? linkBase : { ...linkBase, status: value }).toString()}`;
 
-  const dateLabel = `${dayNumFmt.format(todayDate)} ${monthShortFmt.format(todayDate)} ${yearFmt.format(todayDate)}`;
+  const dailyAttendanceCounts = Array.from({ length: 14 }, (_, index) => {
+    const day = new Date(recentStart);
+    day.setUTCDate(recentStart.getUTCDate() + index);
+    const key = day.toISOString().slice(0, 10);
+    const people = new Set(
+      recentAttendance.items
+        .filter((record) => bangkokDateKey(record.workDate) === key)
+        .map((record) => record.userId),
+    );
+    return { key, day: dayNumFmt.format(day), count: people.size, today: key === todayKey };
+  });
+  const recentCheckins = [...todayAtt.items]
+    .sort((a, b) => b.checkInAt.getTime() - a.checkInAt.getTime())
+    .slice(0, 5);
+  const notCheckedInRows = allRows.filter((row) => row.status === "not-in");
+  const visibleNotCheckedInRows = status === "not" ? notCheckedInRows : notCheckedInRows.slice(0, 6);
+
+  const currency = (cents: number) => `฿${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const maxDailyCount = Math.max(...dailyAttendanceCounts.map((day) => day.count), 1);
 
   return (
-    <div className="flex flex-col gap-6">
+    <main className="ov-dashboard">
       <header className="ov-head">
         <div>
-          <h1>ภาพรวมวันนี้</h1>
-          <p>
-            {formatThaiHeader()} · นักศึกษาทั้งหมด {allRows.length} คน
-          </p>
+          <h1>แดชบอร์ดผู้ดูแล</h1>
+          <p>ภาพรวมการฝึกงานภาคสนาม · {formatThaiHeader()}</p>
         </div>
         <div className="ov-head-actions">
-          <ShopSelect value={shopCode} options={shopOptions} termId={academicTermId ?? ""} terms={terms} baseParams={{ ...(academicTermId ? { academicTermId } : {}), ...(status !== "all" ? { status } : {}) }} gradeLevel={gradeLevel ? String(gradeLevel) : ""} section={section} classGroupOptions={classGroupOptions} />
-          <Link href={`/admin/attendance?date=${todayKey}`} className="ov-datelink">
-            {dateLabel} (วันนี้)
-          </Link>
+          <ShopSelect value={shopCode} options={shopOptions} termId={academicTermId ?? ""} terms={terms} baseParams={{ ...(academicTermId ? { academicTermId } : {}), ...(status !== "all" ? { status } : {}) }} gradeLevel={gradeLevel ? String(gradeLevel) : ""} section={section} classGroupOptions={classGroupOptions} showClassFilters={false} />
           <ExportCsvButton
             filename={`overview-${todayKey}.csv`}
             headers={["ชื่อ", "ร้าน", "เช็กอิน", "เช็กเอาท์", "ชั่วโมงทำงาน", "สถานะ"]}
-            rows={filtered.map((r) => [
-              r.name,
-              r.shop,
-              r.checkIn,
-              r.checkOut,
-              r.hours ?? (r.working ? "กำลังนับเวลา" : "–"),
-              r.status === "done"
-                ? "ครบ"
-                : r.status === "working"
-                  ? "กำลังทำงาน"
-                  : r.status === "not-in"
-                    ? "ยังไม่เช็กอิน"
-                    : LEAVE_PILL[r.status].label,
-            ])}
+            rows={filtered.map((r) => [r.name, r.shop, r.checkIn, r.checkOut, r.hours ?? (r.working ? "กำลังนับเวลา" : "–"), r.status === "done" ? "ครบ" : r.status === "working" ? "กำลังทำงาน" : r.status === "not-in" ? "ยังไม่เช็กอิน" : LEAVE_PILL[r.status].label])}
           />
         </div>
       </header>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <section aria-label="การเข้างานวันนี้" className="card card-pad">
-            <h2 className="m-0 text-[17px] font-semibold">การเข้างานวันนี้</h2>
-            <p className="ov-rate-value">
-              {pct1(checkedIn).replace("%", "")}
-              <span style={{ fontSize: 28 }}>%</span>{" "}
-              <span className="ov-rate-sub">
-                เช็กอินแล้ว {checkedIn} จาก {allRows.length} คน
-              </span>
-            </p>
-            <div className="ov-bar" role="img" aria-label={`เช็กอินแล้ว ${pct1(checkedIn)} ยังไม่เช็กอิน ${pct1(notIn)} ลา ${pct1(onLeave)}`}>
-              <span style={{ width: pct1(checkedIn), background: "#1d63d8" }} />
-              <span style={{ width: pct1(notIn), background: "#c3cfe0" }} />
-              <span style={{ width: pct1(onLeave), background: "#f59e0b" }} />
-            </div>
-            <div className="ov-legend">
-              <span className="ov-legend-item">
-                <span className="ov-dot" style={{ background: "#1d63d8" }} />
-                <span>เช็กอินแล้ว<strong>{checkedIn} {pct1(checkedIn)}</strong></span>
-              </span>
-              <span className="ov-legend-item">
-                <span className="ov-dot" style={{ background: "#c3cfe0" }} />
-                <span>ยังไม่เช็กอิน<strong>{notIn} {pct1(notIn)}</strong></span>
-              </span>
-              <span className="ov-legend-item">
-                <span className="ov-dot" style={{ background: "#f59e0b" }} />
-                <span>ลาวันนี้<strong>{onLeave} {pct1(onLeave)}</strong></span>
-              </span>
-            </div>
-          </section>
+      <section className="ov-stat-grid" aria-label="สรุปวันนี้">
+        <article className="card ov-stat"><span>นักศึกษาทั้งหมด</span><strong>{allRows.length}</strong><small>คน · ภาคเรียนปัจจุบัน</small></article>
+        <article className="card ov-stat"><span>เช็กอินแล้ว</span><strong className="green">{checkedIn}</strong><small>{pct1(checkedIn)} ของทั้งหมด</small></article>
+        <article className="card ov-stat"><span>กำลังทำงาน</span><strong className="blue">{workingCount}</strong><small>ยังไม่เช็กเอาท์</small></article>
+        <article className="card ov-stat"><span>ยังไม่เช็กอิน</span><strong className="orange">{notIn}</strong><small>รอติดตาม</small></article>
+        <article className="card ov-stat"><span>ลาวันนี้</span><strong className="slate">{onLeave}</strong><small>ลา · วันหยุด · สายที่กำหนด</small></article>
+      </section>
 
-          <section aria-label="การลงเวลาวันนี้" className="card overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-3">
-              <h2 className="m-0 text-[19px] font-semibold">การลงเวลาวันนี้</h2>
-              <Link href={`/admin/attendance?date=${todayKey}`} className="text-sm font-semibold text-[#1750b8] no-underline hover:underline">
-                เปิดหน้าการลงเวลา ›
-              </Link>
+      <div className="ov-main-grid">
+        <section className="card ov-analytics" aria-label="สถานะและอัตราการเช็กอิน">
+          <div className="ov-section-title"><h2>สถานะการเข้างานวันนี้</h2><span>รวม {allRows.length} คน</span></div>
+          <div className="ov-status-bar" role="img" aria-label={`กำลังทำงาน ${workingCount} คน เช็กเอาท์แล้ว ${checkedOutCount} คน ยังไม่เช็กอิน ${notIn} คน ลา ${onLeave} คน`}>
+            <span className="working" style={{ width: pct1(workingCount) }} />
+            <span className="checked" style={{ width: pct1(checkedOutCount) }} />
+            <span className="absent" style={{ width: pct1(notIn) }} />
+            <span className="leave" style={{ width: pct1(onLeave) }} />
+          </div>
+          <div className="ov-status-legend">
+            <span><i className="working" />กำลังทำงาน <b>{workingCount}</b></span>
+            <span><i className="checked" />เช็กเอาท์แล้ว <b>{checkedOutCount}</b></span>
+            <span><i className="absent" />ยังไม่เช็กอิน <b>{notIn}</b></span>
+            <span><i className="leave" />ลา <b>{onLeave}</b></span>
+          </div>
+          <div className="ov-chart-heading"><h3>อัตราการเช็กอิน 14 วันล่าสุด</h3><span>% ของนักศึกษาทั้งหมด</span></div>
+          <div className="ov-chart" role="img" aria-label="จำนวนผู้เช็กอินในช่วง 14 วันที่ผ่านมา">
+            <div className="ov-chart-y"><span>{maxDailyCount}</span><span>{Math.round(maxDailyCount / 2)}</span><span>0</span></div>
+            <div className="ov-chart-bars">
+              {dailyAttendanceCounts.map((day) => <div className="ov-chart-column" key={day.key} title={`${day.day}: ${day.count} คน`}>
+                <span className={day.today ? "today" : ""} style={{ height: `${Math.max(day.count ? 8 : 2, day.count / maxDailyCount * 100)}%` }} />
+                <small>{day.day}</small>
+              </div>)}
             </div>
-            <div className="ov-pills px-6 pb-4">
-              {(
-                [
-                  ["all", `ทั้งหมด ${allRows.length}`],
-                  ["in", `เช็กอินแล้ว ${checkedIn}`],
-                  ["not", `ยังไม่เช็กอิน ${notIn}`],
-                  ["leave", `ลา ${onLeave}`],
-                ] as const
-              ).map(([value, label]) => (
-                <Link
-                  key={value}
-                  href={pillHref(value)}
-                  className="ov-pill"
-                  aria-current={(status === "all" ? "all" : status) === value ? "page" : undefined}
-                >
-                  {label}
-                </Link>
-              ))}
-            </div>
-            {shown.length === 0 ? (
-              <p className="muted px-6 pb-6 text-sm">ไม่พบข้อมูลตามเงื่อนไข</p>
-            ) : (
-              <div className="ov-table-scroll">
-                <table className="tbl">
-                  <caption className="sr-only">การลงเวลาวันนี้</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">นักศึกษา</th>
-                      <th scope="col">ร้าน</th>
-                      <th scope="col">เช็กอิน</th>
-                      <th scope="col">เช็กเอาท์</th>
-                      <th scope="col">ชั่วโมงทำงาน</th>
-                      <th scope="col">สถานะ</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shown.map((r) => (
-                      <tr key={r.id}>
-                        <td>
-                          <span className="ov-user">
-                            <span className="ov-avatar" data-tone={toneOf(r.id)} aria-hidden="true">
-                              {r.name.charAt(0)}
-                            </span>
-                            {r.name}
-                          </span>
-                        </td>
-                        <td>{r.shop}</td>
-                        <td className="tabular-nums">{r.checkIn}</td>
-                        <td className="tabular-nums">{r.checkOut}</td>
-                        <td className="font-semibold">
-                          {r.hours ?? (r.working ? "กำลังนับเวลา…" : "–")}
-                        </td>
-                        <td>
-                          {r.status === "done" ? (
-                            <span className="badge badge-green">ครบ</span>
-                          ) : r.status === "working" ? (
-                            <span className="badge badge-blue">กำลังทำงาน</span>
-                          ) : r.status === "not-in" ? (
-                            <span className="badge badge-gray">ยังไม่เช็กอิน</span>
-                          ) : r.status === "leave-sick" ? (
-                            <span className="badge badge-pink">ลาป่วย</span>
-                          ) : r.status === "leave-personal" ? (
-                            <span className="badge badge-yellow">ลากิจ</span>
-                          ) : (
-                            <span className="badge badge-gray">วันหยุด</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <div className="ov-foot">
-              <span>
-                แสดง {shown.length} จาก {filtered.length} คน
-              </span>
-              <Link href={`/admin/attendance?date=${todayKey}`}>ดูทั้งหมด ›</Link>
-            </div>
-          </section>
-        </div>
+          </div>
+        </section>
 
-        <div className="flex min-w-0 flex-col gap-6">
-          <section aria-label="ต้องติดตาม" className="card card-pad">
-            <h2 className="m-0 text-[17px] font-semibold">ต้องติดตาม</h2>
-            <div className="mt-4 flex flex-col gap-3">
-              <div className="ov-todo" style={{ background: "#fffbeb" }}>
-                <span>
-                  <strong style={{ color: "#92400e" }}>{notIn}</strong>
-                  <span style={{ color: "#92400e" }}>ยังไม่เช็กอินวันนี้</span>
-                  <span style={{ color: "#b45309" }}>ยังไม่มีเวลาเข้าในระบบ</span>
-                </span>
-                <Link href={`/admin?${new URLSearchParams({ ...linkBase, status: "not" }).toString()}`} style={{ color: "#1750b8" }}>
-                  ดูรายชื่อ ›
-                </Link>
-              </div>
-              <div className="ov-todo" style={{ background: "#fef2f2" }}>
-                <span>
-                  <strong style={{ color: "#be123c" }}>{missedOut.total}</strong>
-                  <span style={{ color: "#881337" }}>ลืมเช็กเอาท์เมื่อวาน</span>
-                  <span style={{ color: "#be123c" }}>ชั่วโมงทำงานเมื่อวานยังไม่ครบ</span>
-                </span>
-                <Link href={`/admin/attendance?date=${yesterdayKey}`} style={{ color: "#1750b8" }}>
-                  ดูรายชื่อ ›
-                </Link>
-              </div>
-              <div className="ov-todo" style={{ background: "#eaf1ff" }}>
-                <span>
-                  <strong style={{ color: "#1e3a8a" }}>{incompleteMoney}</strong>
-                  <span style={{ color: "#1e3a8a" }}>ข้อมูลเงินไม่ครบ</span>
-                  <span style={{ color: "#475569" }}>เมื่อวานไม่ได้กรอกเงินคงเหลือ</span>
-                </span>
-                <Link href={`/admin/attendance?date=${yesterdayKey}`} style={{ color: "#1750b8" }}>
-                  ดูรายชื่อ ›
-                </Link>
-              </div>
-            </div>
-          </section>
-
-          <section aria-label="อัตราเข้างานรายร้าน" className="card card-pad">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="m-0 text-[17px] font-semibold">อัตราเข้างานรายร้าน</h2>
-              <span className="text-[13px] muted">{shopRates.length} ร้าน · เฉลี่ย {avgRate}%</span>
-            </div>
-            <div className="mt-2">
-              {shopRates.length === 0 ? (
-                <p className="muted py-3 text-sm">ไม่มีข้อมูลร้านในตัวกรองนี้</p>
-              ) : (
-                <>
-                  {shopRates.slice(0, 5).map(renderShopRate)}
-                </>
-              )}
-            </div>
-          </section>
-
-          <section aria-label="ลาและวันหยุดวันนี้" className="card card-pad">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="m-0 text-[17px] font-semibold">ลาและวันหยุดวันนี้</h2>
-              <span className="text-[22px] font-bold tabular-nums">
-                {todayLeaves.total} <span className="text-[13px] font-medium muted">คน</span>
-              </span>
-            </div>
-            <div className="mt-2">
-              {todayLeaves.items.slice(0, 5).map((l) => (
-                <div key={l.id} className="ov-leave-row">
-                  <span>
-                    <span className="ov-leave-name">
-                      {l.user.firstName} {l.user.lastName}
-                    </span>
-                    <span className="ov-leave-shop">{l.user.shopCode ?? "–"}</span>
-                  </span>
-                  <span
-                    className="ov-type"
-                    data-type={l.type === "SICK" ? "SICK" : l.type === "PERSONAL" ? "PERSONAL" : "HOLIDAY"}
-                  >
-                    {l.type === "SICK" ? "ลาป่วย" : l.type === "PERSONAL" ? "ลากิจ" : "วันหยุด"}
-                  </span>
-                </div>
-              ))}
-              {todayLeaves.items.length === 0 && (
-                <p className="muted py-4 text-center text-sm">วันนี้ยังไม่มีใบลา</p>
-              )}
-            </div>
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <span className="text-[12px] muted">ดูอย่างเดียว · ไม่ต้องรออนุมัติ</span>
-              <Link href="/admin/leaves" className="text-sm font-semibold text-[#1750b8] no-underline hover:underline">
-                ดูทั้งหมด ›
-              </Link>
-            </div>
-          </section>
-
-          <section aria-label="การเงินเดือนนี้" className="card card-pad">
-            <h2 className="m-0 text-[17px] font-semibold">การเงินเดือนนี้</h2>
-            <div className="ov-money-grid mt-3">
-              <span>เอาเข้ารวม<strong>{baht(inCents)}</strong></span>
-              <span>คงเหลือรวม<strong>{baht(outCents)}</strong></span>
-              <span>ใช้ไปรวม<strong style={{ color: "#1750b8" }}>{baht(spentCents)}</strong></span>
-            </div>
-            <div className="ov-money-bar" role="img" aria-label={`ใช้ไป ${spentPct}% ของเงินที่นำเข้า`}>
-              <span style={{ width: `${Math.min(100, spentPct)}%` }} />
-            </div>
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <span className="text-[12px] muted">ใช้ไป {spentPct}% ของเงินที่นำเข้า</span>
-              <Link href="/admin/finance" className="text-sm font-semibold text-[#1750b8] no-underline hover:underline">
-                ดูการเงินนักศึกษา ›
-              </Link>
-            </div>
-          </section>
-        </div>
+        <section className="card ov-finance" aria-label="เงินส่วนตัวของนักศึกษา">
+          <h2>เงินส่วนตัวของนักศึกษา</h2>
+          <p>คงเหลือรวมเดือนนี้</p>
+          <strong className="ov-finance-total">{currency(outCents)}</strong>
+          <div className="ov-finance-row"><span>ยอดนำเข้า</span><strong>{currency(inCents)}</strong></div>
+          <div className="ov-finance-row"><span>ยอดคงเหลือ</span><strong>{currency(outCents)}</strong></div>
+          <div className="ov-finance-row"><span>ใช้ไป {spentPct}%</span><strong>{currency(spentCents)}</strong></div>
+          <div className="ov-money-bar" role="img" aria-label={`ใช้ไป ${spentPct}% ของเงินที่นำเข้า`}><span style={{ width: `${Math.min(100, spentPct)}%` }} /></div>
+          <Link href="/admin/finance">ดูรายละเอียดทั้งหมด →</Link>
+        </section>
       </div>
-    </div>
+
+      <div className="ov-bottom-grid">
+        <section id="not-checked-in-list" className="card ov-table-card" aria-label="นักศึกษาที่ยังไม่เช็กอินวันนี้">
+          <div className="ov-section-title"><h2>{status === "not" ? `รายชื่อผู้ยังไม่เช็กอินวันนี้ (${notIn})` : "ยังไม่ได้เช็กอินวันนี้"}</h2><Link href={`${pillHref("not")}#not-checked-in-list`}>ดู {notIn} คน →</Link></div>
+          {visibleNotCheckedInRows.length ? <div className="ov-table-scroll"><table className="ov-compact-table">
+            <thead><tr><th>ชื่อ–นามสกุล</th><th>รหัสนักศึกษา</th><th>สาขา</th><th>ชั้นปี</th><th>สถานะ</th></tr></thead>
+            <tbody>{visibleNotCheckedInRows.map((row) => <tr key={row.id}>
+              <td><span className="ov-user"><span className="ov-avatar" data-tone={toneOf(row.id)}>{row.name.charAt(0)}</span>{row.name}</span></td>
+              <td>{row.studentId}</td><td>{row.shop}</td><td>{row.grade}</td><td><span className="ov-mini-badge">รอเช็กอิน</span></td>
+            </tr>)}</tbody>
+          </table></div> : <p className="ov-empty">นักศึกษาเช็กอินครบแล้ว</p>}
+        </section>
+
+        <section className="card ov-latest" aria-label="เช็กอินล่าสุด">
+          <div className="ov-section-title"><h2>เช็กอินล่าสุด</h2><Link href={`/admin/attendance?date=${todayKey}`}>ดูทั้งหมด →</Link></div>
+          {recentCheckins.length ? <ul>{recentCheckins.map((record) => <li key={record.id}>
+            <span className="ov-latest-avatar">{record.user.firstName.charAt(0)}</span>
+            <span className="ov-latest-copy"><strong>{record.user.firstName} {record.user.lastName}</strong><small>{record.user.shopCode ?? "–"} · {formatTime(record.checkInAt)} น.</small></span>
+            <span className={`ov-mini-badge${record.checkOutAt ? " done" : ""}`}>{record.checkOutAt ? "ครบ" : "ทำงาน"}</span>
+          </li>)}</ul> : <p className="ov-empty">ยังไม่มีรายการเช็กอินวันนี้</p>}
+        </section>
+      </div>
+    </main>
   );
 }

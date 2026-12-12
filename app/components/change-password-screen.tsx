@@ -208,7 +208,7 @@ export default function ChangePasswordScreen({ role }: { role: Role }) {
 
           <div className="password-success-actions">
             {mustLoginAgain ? (
-              <button className="btn btn-primary" type="button" onClick={() => router.replace(`/login?role=${role.toLowerCase()}`)}>
+              <button className="btn btn-primary" type="button" onClick={() => router.replace("/login")}>
                 ไปหน้าเข้าสู่ระบบ
               </button>
             ) : (

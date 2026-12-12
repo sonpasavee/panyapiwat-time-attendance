@@ -9,8 +9,10 @@ import {
 } from "@/services/money-tracker.logic";
 import { getMonthlyFinance } from "@/services/money-tracker.service";
 import { getAcademicTerms, listClassGroupFilters } from "@/services/user.service";
+import { defaultAcademicTermId } from "@/services/academic-term.logic";
 
 import ExportMoneyButton from "./export-money-button";
+import AutoSubmitFilterForm from "../../components/auto-submit-filter-form";
 import "./finance.css";
 
 export const instant = false;
@@ -90,7 +92,8 @@ export default async function AdminFinancePage({
   const params = await searchParams;
   const terms = await getAcademicTerms();
   const requestedTerm = str(params.academicTermId);
-  const academicTermId = terms.some((term) => term.id === requestedTerm) ? requestedTerm : terms[0]?.id;
+  const academicTermId = defaultAcademicTermId(terms, requestedTerm);
+  const selectedTerm = terms.find((term) => term.id === academicTermId);
 
   const view = first(params.view) === "daily" ? "daily" : "monthly";
   const q = str(params.q) ?? "";
@@ -163,6 +166,12 @@ export default async function AdminFinancePage({
         <div>
           <h1>การเงินนักศึกษา</h1>
           <p>สรุปเงินเอาเข้า คงเหลือ และใช้ไปของนักศึกษาแต่ละคน</p>
+          {selectedTerm && (
+            <p>
+              ผลลัพธ์ปัจจุบัน: ภาค {selectedTerm.semester}/{selectedTerm.academicYear}
+              {" · "}เปลี่ยนภาคเรียนแล้วกดค้นหาเพื่ออัปเดต
+            </p>
+          )}
         </div>
         <div className="fin-head-actions">
           <nav aria-label="สลับมุมมอง" className="fin-view">
@@ -279,7 +288,7 @@ export default async function AdminFinancePage({
         </section>
       </div>
 
-      <form className="card fin-filter" role="search" method="get" action="/admin/finance">
+      <AutoSubmitFilterForm className="card fin-filter" role="search" method="get" action="/admin/finance">
         <input type="hidden" name="view" value={view} />
         <input type="hidden" name="month" value={month} />
         <input type="hidden" name="year" value={year} />
@@ -331,7 +340,7 @@ export default async function AdminFinancePage({
           </select>
         </div>
         <button type="submit" className="btn btn-primary">ค้นหา</button>
-      </form>
+      </AutoSubmitFilterForm>
 
       {view === "monthly" ? (
         <div className="card fin-table-card">

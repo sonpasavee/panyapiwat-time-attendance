@@ -23,6 +23,7 @@ export async function GET(request: Request) {
       gradeLevel: filters.gradeLevel,
       section: filters.section,
       academicTermId: filters.academicTermId,
+      enrollmentView: filters.enrollmentView,
       query: filters.q,
     });
     const { items, total } = await listUsers(where, skip, pageSize, filters.academicTermId);

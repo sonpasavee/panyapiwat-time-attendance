@@ -144,6 +144,24 @@
   padding: 16px 20px;
 }
 
+@media (min-width: 1025px) {
+  .fin-filter {
+    display: grid;
+    grid-template-columns: minmax(150px, 1fr) minmax(210px, 1.35fr) repeat(3, minmax(145px, 1fr)) auto;
+    align-items: stretch;
+  }
+
+  .fin-search,
+  .fin-shop {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .fin-filter > .btn {
+    white-space: nowrap;
+  }
+}
+
 .fin-search {
   position: relative;
   flex: 1 1 240px;

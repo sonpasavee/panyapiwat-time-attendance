@@ -140,6 +140,43 @@
   flex-wrap: wrap;
 }
 
+.users-enrollment-view {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #e3e9f2;
+  border-radius: 12px;
+  background: #f4f7fb;
+}
+
+.users-enrollment-view-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #5b6b82;
+  font: inherit;
+  cursor: pointer;
+}
+
+.users-enrollment-view-btn[aria-pressed="true"] {
+  border-color: #b7cff8;
+  background: #eaf1ff;
+  color: #1750b8;
+  font-weight: 600;
+}
+
+.users-enrollment-view-btn:focus-visible {
+  outline: 3px solid #1d63d8;
+  outline-offset: 2px;
+}
+
+.users-enrollment-view-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .users-pill {
   min-height: 44px;
   padding: 0 18px;
@@ -632,6 +669,192 @@
   }
   .users-modal-foot > .users-btn-danger-outline {
     width: 100%;
+  }
+}
+
+/* Enrollment tabs and instant filters */
+.users-filter-panel {
+  overflow: hidden;
+  border: 1px solid #e3e9f2;
+  border-radius: 13px;
+  background: #fff;
+}
+
+.users-filter-top {
+  display: flex;
+  min-height: 46px;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px;
+  border-bottom: 1px solid #e3e9f2;
+}
+
+.users-enrollment-tabs {
+  display: flex;
+  min-width: 0;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.users-enrollment-tabs button {
+  position: relative;
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: #5b6b82;
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.users-enrollment-tabs button.active {
+  color: #1750b8;
+  font-weight: 600;
+}
+
+.users-enrollment-tabs button.active::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: #1d63d8;
+  content: "";
+}
+
+.users-enrollment-tabs button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.users-enrollment-tabs small {
+  display: inline-flex;
+  min-width: 22px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #eaf1ff;
+  color: #1750b8;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.users-term-control {
+  display: flex;
+  flex:none;
+  align-items: center;
+  gap: 8px;
+}
+
+.users-term-control>label {
+  color: #5b6b82;
+  font-size: 10px;
+}
+
+.users-term-control .users-shop {
+  flex:none;
+  width: 150px;
+  min-width: 0;
+}
+
+.users-term-control .users-select {
+  min-height: 34px;
+  padding-left: 9px;
+  border-color: #e3e9f2;
+  border-radius: 8px;
+  font-size: 10px;
+}
+
+.users-term-control .users-select-wrap::after {
+  right: 12px;
+  width: 7px;
+  height: 7px;
+}
+
+.users-filter-controls {
+  display: grid;
+  grid-template-columns: minmax(210px,1fr) repeat(4,minmax(96px,116px));
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+}
+
+.users-filter-controls .users-search {
+  min-width: 0;
+}
+
+.users-filter-controls .users-search .input {
+  min-height: 42px;
+  border-radius: 9px;
+  font-size: 11px;
+}
+
+.users-filter-controls .users-shop {
+  width: 100%;
+  min-width: 0;
+}
+
+.users-filter-controls .users-select {
+  min-height: 42px;
+  padding-left: 10px;
+  border-color: #e3e9f2;
+  border-radius: 9px;
+  font-size: 10px;
+}
+
+.users-filter-controls .users-select-wrap::after {
+  right: 12px;
+  width: 7px;
+  height: 7px;
+}
+
+@media (max-width: 900px) {
+  .users-filter-controls {
+    grid-template-columns: minmax(180px,1fr) repeat(2,minmax(100px,130px));
+  }
+  .users-filter-controls .users-search {
+    grid-column: span 3;
+  }
+}
+
+@media (max-width: 640px) {
+  .users-filter-top {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0;
+    padding: 0 10px 9px;
+  }
+  .users-enrollment-tabs {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .users-enrollment-tabs button {
+    min-width: 0;
+    font-size: 10px;
+  }
+  .users-term-control {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .users-term-control .users-shop {
+    width: min(190px,70%);
+  }
+  .users-filter-controls {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 7px;
+    padding: 9px 10px;
+  }
+  .users-filter-controls .users-search {
+    grid-column: 1 / -1;
   }
 }
 

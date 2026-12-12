@@ -41,6 +41,16 @@ function CalendarIcon() {
   );
 }
 
+function GraduationCapIcon() {
+  return (
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m2.5 9 9.5-5 9.5 5-9.5 5-9.5-5Z" />
+      <path d="M6 11v5.3c3.7 2.5 8.3 2.5 12 0V11" />
+      <path d="M21.5 10v5" />
+    </svg>
+  );
+}
+
 function UsersIcon() {
   return (
     <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2 .7 3.5 2.6 3.5 5.2" /></svg>
@@ -74,7 +84,7 @@ export const adminNavItems: NavItem[] = [
   { href: "/admin/users", label: "นักศึกษา", icon: <UsersIcon /> },
   { href: "/admin/finance", label: "การเงิน", icon: <WalletIcon /> },
   { href: "/admin/leaves", label: "การลา", icon: <CalendarIcon /> },
-  { href: "/admin/terms", label: "ภาคเรียน", icon: <CalendarIcon /> },
+  { href: "/admin/terms", label: "ภาคเรียน", icon: <GraduationCapIcon /> },
   { href: "/admin/import", label: "นำเข้ารายชื่อ", icon: <UploadIcon /> },
 ];
 

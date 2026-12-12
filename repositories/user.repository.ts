@@ -81,7 +81,9 @@ type TransferClassGroup = {
 
 export function withEnrollmentTransferTransaction<T>(
   operation: (repository: {
-    findTerms: (ids: string[]) => Promise<Array<{ id: string }>>;
+    findTerms: (ids: string[]) => Promise<
+      Array<{ id: string; academicYear: number; semester: number }>
+    >;
     listSourceEnrollments: (
       termId: string,
       userIds: string[],
@@ -110,7 +112,7 @@ export function withEnrollmentTransferTransaction<T>(
       findTerms: (ids) =>
         tx.academicTerm.findMany({
           where: { id: { in: ids } },
-          select: { id: true },
+          select: { id: true, academicYear: true, semester: true },
         }),
 
       listSourceEnrollments: (termId, userIds) =>
@@ -166,6 +168,7 @@ export function withEnrollmentTransferTransaction<T>(
         return result.count;
       },
     }),
+    { timeout: 15_000 },
   );
 }
 
@@ -205,8 +208,110 @@ export function findUserProfile(id: string) {
 
 export function listAcademicTerms() {
   return prisma.academicTerm.findMany({
-    select: { id: true, academicYear: true, semester: true },
+    select: {
+      id: true,
+      academicYear: true,
+      semester: true,
+      startDate: true,
+      endDate: true,
+      isActive: true,
+    },
     orderBy: [{ academicYear: "desc" }, { semester: "desc" }],
+  });
+}
+
+export function findAcademicTermDateRange(id: string) {
+  return prisma.academicTerm.findUnique({
+    where: { id },
+    select: { startDate: true, endDate: true },
+  });
+}
+
+export function updateAcademicTermDateRange(
+  id: string,
+  dates: { startDate: Date | null; endDate: Date | null },
+) {
+  return prisma.$transaction(async (tx) => {
+    const term = await tx.academicTerm.findUnique({
+      where: { id },
+      select: { id: true, isActive: true },
+    });
+    if (!term) return { kind: "not_found" as const };
+    if (term.isActive && (!dates.startDate || !dates.endDate)) {
+      return { kind: "active_term_dates_required" as const };
+    }
+
+    if (dates.startDate && dates.endDate) {
+      const overlap = await tx.academicTerm.findFirst({
+        where: {
+          id: { not: id },
+          startDate: { lte: dates.endDate },
+          endDate: { gte: dates.startDate },
+        },
+        select: { id: true },
+      });
+      if (overlap) return { kind: "term_date_overlap" as const };
+    }
+
+    const updated = await tx.academicTerm.update({
+      where: { id },
+      data: dates,
+      select: {
+        id: true,
+        academicYear: true,
+        semester: true,
+        startDate: true,
+        endDate: true,
+        isActive: true,
+      },
+    });
+    return { kind: "ok" as const, term: updated };
+  }, { isolationLevel: "Serializable" });
+}
+
+export function activateAcademicTerm(id: string) {
+  return prisma.$transaction(async (tx) => {
+    const target = await tx.academicTerm.findUnique({
+      where: { id },
+      select: { id: true, startDate: true, endDate: true },
+    });
+    if (!target) return { kind: "not_found" as const };
+    if (!target.startDate || !target.endDate) {
+      return { kind: "term_dates_required" as const };
+    }
+
+    await tx.academicTerm.updateMany({
+      where: { isActive: true, id: { not: id } },
+      data: { isActive: false },
+    });
+    const term = await tx.academicTerm.update({
+      where: { id },
+      data: { isActive: true },
+      select: {
+        id: true,
+        academicYear: true,
+        semester: true,
+        startDate: true,
+        endDate: true,
+        isActive: true,
+      },
+    });
+    return { kind: "ok" as const, term };
+  });
+}
+
+export function deactivateAcademicTerm(id: string) {
+  return prisma.academicTerm.update({
+    where: { id },
+    data: { isActive: false },
+    select: {
+      id: true,
+      academicYear: true,
+      semester: true,
+      startDate: true,
+      endDate: true,
+      isActive: true,
+    },
   });
 }
 

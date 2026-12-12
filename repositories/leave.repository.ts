@@ -75,8 +75,17 @@ export async function listMyLeaves(
   userId: string,
   skip: number,
   take: number,
+  range?: { gte: Date; lt: Date },
 ) {
-  const where = { userId };
+  const where = {
+    userId,
+    ...(range
+      ? {
+          startDate: { lt: range.lt },
+          endDate: { gte: range.gte },
+        }
+      : {}),
+  };
   const [items, total] = await Promise.all([
     prisma.leave.findMany({
       where,

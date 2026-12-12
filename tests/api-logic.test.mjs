@@ -3,16 +3,35 @@ import assert from "node:assert/strict";
 import { bangkokWorkDate, monthRange } from "../lib/time.ts";
 import { summarizeShifts } from "../services/monthly-report.logic.ts";
 import { summarizeMoneyEntries, summarizeDailyMoney } from "../services/money-tracker.logic.ts";
-import { checkOutRuleError } from "../services/attendance.logic.ts";
+import {
+  associateMoneyRowsWithAttendance,
+  buildMoneyRows,
+  checkInTermDateError,
+  checkOutRuleError,
+  resolveCheckInTerm,
+} from "../services/attendance.logic.ts";
 import { leaveRangeError, leaveRangesOverlap } from "../services/leave.logic.ts";
 import { inferClassAndTerm } from "../lib/import-parse.ts";
 import {
+  adminUsersQuerySchema,
+  academicTermDateRangeSchema,
+  academicTermUpdateSchema,
+  enrollmentTransferSchema,
   leaveSchema,
   moneyAmountSchema,
   studentImportSchema,
+  userAdminSchema,
+  userCreateSchema,
 } from "../validators/api.ts";
 import { decodeCsvBytes } from "../lib/csv-encoding.ts";
 import { formatSpent } from "../lib/format.ts";
+import {
+  defaultAcademicTermId,
+  isAnnualPromotion,
+  intersectDateRangeWithTerm,
+  proposedPromotionYearLevel,
+  resolveAnnualPromotionClassGroup,
+} from "../services/academic-term.logic.ts";
 
 test("Bangkok work date rolls over at Bangkok midnight", () => {
   assert.equal(
@@ -50,11 +69,313 @@ test("monthly summary excludes incomplete shifts and sums exact elapsed seconds"
   assert.equal(summary.totalSeconds, 30630);
 });
 
-test("attendance service rejects checkout without an open shift or before check-in", () => {
+test("checkout rejects invalid states and accepts a valid open shift", () => {
   const checkInAt = new Date("2026-10-13T03:00:00Z");
   assert.equal(checkOutRuleError(null, new Date("2026-10-13T04:00:00Z")), "CHECK_IN_REQUIRED");
   assert.equal(checkOutRuleError({ checkInAt, checkOutAt: null }, new Date("2026-10-13T02:59:59Z")), "INVALID_TIME_ORDER");
   assert.equal(checkOutRuleError({ checkInAt, checkOutAt: new Date() }, new Date()), "ALREADY_CHECKED_OUT");
+  assert.equal(checkOutRuleError({ checkInAt, checkOutAt: null }, new Date("2026-10-13T04:00:00Z")), null);
+});
+
+test("check-in requires an active term and enrollment in that term", () => {
+  assert.deepEqual(resolveCheckInTerm(null, false), {
+    error: "NO_ACTIVE_TERM",
+  });
+  assert.deepEqual(resolveCheckInTerm("term-1", false), {
+    error: "NOT_ENROLLED_IN_ACTIVE_TERM",
+  });
+  assert.deepEqual(resolveCheckInTerm("term-1", true), {
+    academicTermId: "term-1",
+  });
+});
+
+test("check-in is limited to the active term's inclusive Bangkok work-date range", () => {
+  const dateRange = {
+    startDate: new Date("2026-10-13T00:00:00.000Z"),
+    endDate: new Date("2026-10-20T00:00:00.000Z"),
+  };
+
+  assert.equal(
+    checkInTermDateError(
+      bangkokWorkDate(new Date("2026-10-12T16:59:59.000Z")),
+      dateRange,
+    ),
+    "TERM_NOT_STARTED",
+  );
+  assert.equal(
+    checkInTermDateError(
+      bangkokWorkDate(new Date("2026-10-12T17:00:00.000Z")),
+      dateRange,
+    ),
+    null,
+  );
+  assert.equal(
+    checkInTermDateError(new Date("2026-10-20T00:00:00.000Z"), dateRange),
+    null,
+  );
+  assert.equal(
+    checkInTermDateError(new Date("2026-10-21T00:00:00.000Z"), dateRange),
+    "TERM_ENDED",
+  );
+  assert.equal(
+    checkInTermDateError(new Date("2026-10-13T00:00:00.000Z"), {
+      startDate: null,
+      endDate: dateRange.endDate,
+    }),
+    "TERM_DATE_RANGE_NOT_SET",
+  );
+});
+
+test("check-in and checkout money stay associated with the active-term attendance", () => {
+  const terms = [
+    { id: "term-1", isActive: false },
+    { id: "term-2", isActive: true },
+  ];
+  const reportTermId = defaultAcademicTermId(terms, "term-1");
+  const activeTermId = terms.find((term) => term.isActive)?.id ?? null;
+  const termDecision = resolveCheckInTerm(activeTermId, true);
+
+  assert.equal(reportTermId, "term-1");
+  assert.deepEqual(termDecision, { academicTermId: "term-2" });
+
+  const checkInMoney = buildMoneyRows("IN", {
+    cashAmount: "100.00",
+    truemoneyAmount: "25.00",
+  });
+  assert.deepEqual(checkInMoney, [
+    { direction: "IN", amount: "100.00", moneyType: "CASH" },
+    { direction: "IN", amount: "25.00", moneyType: "TRUEMONEY" },
+  ]);
+
+  const checkoutMoney = associateMoneyRowsWithAttendance(
+    "attendance-term-2",
+    buildMoneyRows("OUT", { cashAmount: "12.50" }),
+  );
+  assert.deepEqual(checkoutMoney, [
+    {
+      attendanceId: "attendance-term-2",
+      direction: "OUT",
+      amount: "12.50",
+      moneyType: "CASH",
+    },
+  ]);
+});
+
+test("term selectors prefer the active term while preserving a valid requested term", () => {
+  const terms = [
+    { id: "newest", isActive: false },
+    { id: "active", isActive: true },
+    { id: "older", isActive: false },
+  ];
+  assert.equal(defaultAcademicTermId(terms), "active");
+  assert.equal(defaultAcademicTermId(terms, "older"), "older");
+  assert.equal(defaultAcademicTermId(terms, "unknown"), "active");
+  assert.equal(defaultAcademicTermId([]), undefined);
+});
+
+test("annual promotion only advances from semester 2 to semester 1 of the next year", () => {
+  assert.equal(
+    isAnnualPromotion(
+      { academicYear: 2569, semester: 2 },
+      { academicYear: 2570, semester: 1 },
+    ),
+    true,
+  );
+  assert.equal(
+    isAnnualPromotion(
+      { academicYear: 2569, semester: 1 },
+      { academicYear: 2569, semester: 2 },
+    ),
+    false,
+  );
+  assert.equal(
+    isAnnualPromotion(
+      { academicYear: 2569, semester: 1 },
+      { academicYear: 2570, semester: 1 },
+    ),
+    false,
+  );
+  assert.equal(proposedPromotionYearLevel(1), 2);
+  assert.equal(proposedPromotionYearLevel(2), 3);
+  assert.equal(proposedPromotionYearLevel(3), null);
+  assert.equal(proposedPromotionYearLevel(4), null);
+  assert.deepEqual(
+    resolveAnnualPromotionClassGroup({
+      programLevel: "ปวช",
+      yearLevel: 1,
+      section: "A",
+    }),
+    { programLevel: "ปวช", yearLevel: 2, section: "A" },
+  );
+  assert.deepEqual(
+    resolveAnnualPromotionClassGroup(
+      { programLevel: "ปวช", yearLevel: 1, section: "A" },
+      { yearLevel: 1, section: "B" },
+    ),
+    { programLevel: "ปวช", yearLevel: 1, section: "B" },
+  );
+  assert.equal(
+    resolveAnnualPromotionClassGroup(
+      { programLevel: "ปวช", yearLevel: 3, section: "A" },
+      { yearLevel: 3, section: "B" },
+    ),
+    null,
+  );
+});
+
+test("term date intersection clips inclusive term end dates and rejects missing ranges", () => {
+  const range = {
+    gte: new Date("2026-08-01T00:00:00.000Z"),
+    lt: new Date("2026-09-01T00:00:00.000Z"),
+  };
+  assert.deepEqual(
+    intersectDateRangeWithTerm(range, {
+      startDate: new Date("2026-08-15T00:00:00.000Z"),
+      endDate: new Date("2026-08-31T00:00:00.000Z"),
+    }),
+    {
+      gte: new Date("2026-08-15T00:00:00.000Z"),
+      lt: new Date("2026-09-01T00:00:00.000Z"),
+    },
+  );
+  assert.equal(
+    intersectDateRangeWithTerm(range, { startDate: null, endDate: null }),
+    null,
+  );
+  assert.equal(
+    academicTermDateRangeSchema.safeParse({
+      startDate: "2026-08-01",
+      endDate: "2026-08-31",
+    }).success,
+    true,
+  );
+  assert.equal(
+    academicTermDateRangeSchema.safeParse({
+      startDate: "2026-08-31",
+      endDate: "2026-08-01",
+    }).success,
+    false,
+  );
+  assert.equal(
+    academicTermDateRangeSchema.safeParse({
+      startDate: "2026-08-01",
+      endDate: null,
+    }).success,
+    false,
+  );
+});
+
+test("academic term updates accept deactivation without permitting activation via date patch", () => {
+  assert.deepEqual(academicTermUpdateSchema.parse({ isActive: false }), {
+    isActive: false,
+  });
+  assert.equal(
+    academicTermUpdateSchema.safeParse({ isActive: true }).success,
+    false,
+  );
+  assert.equal(
+    academicTermUpdateSchema.safeParse({
+      isActive: false,
+      startDate: null,
+      endDate: null,
+    }).success,
+    false,
+  );
+});
+
+test("enrollment transfer validates promotion overrides and year levels up to three", () => {
+  const studentId = "11111111-1111-4111-8111-111111111111";
+  const transfer = {
+    sourceAcademicTermId: "22222222-2222-4222-8222-222222222222",
+    userIds: [studentId],
+    studentOverrides: [{ userId: studentId, yearLevel: 2, section: "B" }],
+  };
+  assert.equal(enrollmentTransferSchema.safeParse(transfer).success, true);
+  assert.equal(
+    enrollmentTransferSchema.safeParse({
+      ...transfer,
+      studentOverrides: [{ ...transfer.studentOverrides[0], yearLevel: 4 }],
+    }).success,
+    false,
+  );
+  assert.equal(
+    enrollmentTransferSchema.safeParse({
+      ...transfer,
+      studentOverrides: [{
+        userId: "33333333-3333-4333-8333-333333333333",
+        yearLevel: 2,
+        section: "B",
+      }],
+    }).success,
+    false,
+  );
+  assert.equal(
+    enrollmentTransferSchema.safeParse({
+      ...transfer,
+      studentOverrides: [
+        transfer.studentOverrides[0],
+        transfer.studentOverrides[0],
+      ],
+    }).success,
+    false,
+  );
+});
+
+test("admin user query separates students without enrollment in a selected term", () => {
+  const academicTermId = "9e80284b-53a3-4f58-b4c7-ea4e7a9be4e2";
+  assert.equal(
+    adminUsersQuerySchema.safeParse({
+      academicTermId,
+      enrollmentView: "NO_ENROLLMENT",
+    }).success,
+    true,
+  );
+  assert.equal(
+    adminUsersQuerySchema.safeParse({
+      enrollmentView: "NO_ENROLLMENT",
+    }).success,
+    false,
+  );
+  assert.equal(
+    adminUsersQuerySchema.safeParse({
+      academicTermId,
+      enrollmentView: "NO_ENROLLMENT",
+      shopCode: "SHOP01",
+    }).success,
+    false,
+  );
+  assert.equal(
+    adminUsersQuerySchema.safeParse({
+      academicTermId,
+      enrollmentView: "UNKNOWN",
+    }).success,
+    false,
+  );
+});
+
+test("admin student entry and enrollment validation cap year level at three", () => {
+  const enrollment = {
+    branchName: "สาขาทดสอบ",
+    programLevel: "ปวช",
+    yearLevel: 4,
+    section: "A",
+    academicYear: 2570,
+    semester: 1,
+  };
+  assert.equal(
+    userCreateSchema.safeParse({
+      firstName: "สมชาย",
+      lastName: "ใจดี",
+      studentId: "68001",
+      employeeCode: "EMP01",
+      ...enrollment,
+    }).success,
+    false,
+  );
+  assert.equal(
+    userAdminSchema.safeParse({ enrollment }).success,
+    false,
+  );
 });
 
 test("money tracker service totals remain exact and separate by payment type", () => {
@@ -216,6 +537,12 @@ test("student import accepts valid rows and enforces the batch cap", () => {
   assert.equal(
     studentImportSchema.safeParse({
       rows: Array.from({ length: 501 }, (_, index) => row(index + 2)),
+    }).success,
+    false,
+  );
+  assert.equal(
+    studentImportSchema.safeParse({
+      rows: [{ ...row(2), yearLevel: 4 }],
     }).success,
     false,
   );

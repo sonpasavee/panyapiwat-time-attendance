@@ -13,7 +13,7 @@ const studentImportRowSchema = z
     employeeCode: z.string().trim().min(1).max(40),
     branchName: z.string().trim().min(1).max(120),
     programLevel: z.string().trim().min(1).max(40),
-    yearLevel: z.coerce.number().int().min(1).max(20),
+    yearLevel: z.coerce.number().int().min(1).max(3),
     section: z.string().trim().min(1).max(40),
     academicYear: z.coerce.number().int().min(2000).max(2700),
     semester: z.coerce.number().int().min(1).max(2),
@@ -115,6 +115,7 @@ export const idSchema = z.string().uuid();
 
 export const adminUsersQuerySchema = z.object({
   academicTermId: z.string().uuid().optional(),
+  enrollmentView: z.enum(["CURRENT_TERM", "NO_ENROLLMENT"]).optional(),
   role: z.enum(["STUDENT", "ADMIN"]).optional(),
 
   shopCode: z
@@ -137,6 +138,27 @@ export const adminUsersQuerySchema = z.object({
     .trim()
     .max(100)
     .optional(),
+}).superRefine((query, context) => {
+  if (query.enrollmentView === "NO_ENROLLMENT" && !query.academicTermId) {
+    context.addIssue({
+      code: "custom",
+      path: ["academicTermId"],
+      message: "A term is required to find students without enrollment",
+    });
+  }
+  if (
+    query.enrollmentView === "NO_ENROLLMENT" &&
+    (query.role === "ADMIN" ||
+      query.shopCode !== undefined ||
+      query.gradeLevel !== undefined ||
+      query.section !== undefined)
+  ) {
+    context.addIssue({
+      code: "custom",
+      path: ["enrollmentView"],
+      message: "Enrollment-free student view cannot be combined with term class filters",
+    });
+  }
 });
 
 // ============================================
@@ -285,7 +307,7 @@ export const userAdminSchema = profileSchema
     enrollment: z.object({
       branchName: z.string().trim().min(1).max(120),
       programLevel: z.string().trim().min(1).max(40),
-      yearLevel: z.number().int().min(1).max(20),
+      yearLevel: z.number().int().min(1).max(3),
       section: z.string().trim().min(1).max(40),
       academicYear: z.number().int().min(2000).max(2700),
       semester: z.number().int().min(1).max(2),
@@ -374,7 +396,7 @@ export const userCreateSchema = z
       .nullable()
       .optional(),
     programLevel: z.string().trim().min(1).max(40).nullable().optional(),
-    yearLevel: z.number().int().min(1).max(20).nullable().optional(),
+    yearLevel: z.number().int().min(1).max(3).nullable().optional(),
     section: z.string().trim().min(1).max(40).nullable().optional(),
     academicYear: z.number().int().min(2000).max(2700).nullable().optional(),
     semester: z.number().int().min(1).max(2).nullable().optional(),
@@ -478,19 +500,73 @@ export const academicTermCreateSchema = z
     semester: z.number().int().min(1).max(2),  })
   .strict();
 
+export const academicTermDateRangeSchema = z
+  .object({
+    startDate: z.string().date().nullable(),
+    endDate: z.string().date().nullable(),
+  })
+  .strict()
+  .superRefine(({ startDate, endDate }, context) => {
+    if ((startDate === null) !== (endDate === null)) {
+      context.addIssue({
+        code: "custom",
+        path: [startDate === null ? "startDate" : "endDate"],
+        message: "Both term dates must be set or cleared together",
+      });
+    } else if (startDate && endDate && startDate > endDate) {
+      context.addIssue({
+        code: "custom",
+        path: ["endDate"],
+        message: "endDate must not precede startDate",
+      });
+    }
+  });
+
+export const academicTermUpdateSchema = z.union([
+  academicTermDateRangeSchema,
+  z.object({ isActive: z.literal(false) }).strict(),
+]);
+
 // create enrollment transfer validator
 export const enrollmentTransferSchema = z
   .object({
     sourceAcademicTermId: z.string().uuid(),
     userIds: z.array(z.string().uuid()).min(1).max(500),
+    studentOverrides: z.array(
+      z.object({
+        userId: z.string().uuid(),
+        yearLevel: z.number().int().min(1).max(3),
+        section: z.string().trim().min(1).max(40),
+      }).strict(),
+    ).max(500).optional(),
   })
   .strict()
-  .superRefine(({ userIds }, context) => {
+  .superRefine(({ userIds, studentOverrides }, context) => {
     if (new Set(userIds).size !== userIds.length) {
       context.addIssue({
         code: "custom",
         path: ["userIds"],
         message: "Student IDs must be unique",
       });
+    }
+
+    const selectedIds = new Set(userIds);
+    const overrideIds = new Set<string>();
+    for (const [index, override] of (studentOverrides ?? []).entries()) {
+      if (overrideIds.has(override.userId)) {
+        context.addIssue({
+          code: "custom",
+          path: ["studentOverrides", index, "userId"],
+          message: "Student overrides must be unique",
+        });
+      }
+      if (!selectedIds.has(override.userId)) {
+        context.addIssue({
+          code: "custom",
+          path: ["studentOverrides", index, "userId"],
+          message: "Overrides must belong to selected students",
+        });
+      }
+      overrideIds.add(override.userId);
     }
   });

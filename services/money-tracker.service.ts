@@ -230,10 +230,12 @@ export async function getMyMoneyReport(
   userId: string,
   month: number,
   year: number,
+  academicTermId?: string,
 ) {
   const entries = await listMyMoneyEntries(
     userId,
     monthRange(year, month),
+    academicTermId,
   );
 
   const totals = summarizeMoneyEntries(entries);
@@ -267,10 +269,12 @@ export async function getMyDailyMoney(
   userId: string,
   month: number,
   year: number,
+  academicTermId?: string,
 ) {
   const attendances = await listMyDailyMoneyAttendances(
     userId,
     monthRange(year, month),
+    academicTermId,
   );
 
   const days: DailyMoneyDay[] = attendances.map((att) => {
@@ -318,8 +322,9 @@ export async function listAdminMoneyEntries(
   where: Parameters<typeof listAdminMoneyEntriesRecord>[0],
   skip: number,
   take: number,
+  academicTermId?: string,
 ) {
-  return listAdminMoneyEntriesRecord(where, skip, take);
+  return listAdminMoneyEntriesRecord(where, skip, take, academicTermId);
 }
 
 export async function sumAdminMoneyEntries(
@@ -350,6 +355,9 @@ export async function buildAdminMoneyFilter(
     : undefined;
   const attendanceFilter = {
     workDate: monthRange(year, month),
+    ...(input.academicTermId
+      ? { academicTermId: input.academicTermId }
+      : {}),
 
     ...(input.userId
       ? {
@@ -357,7 +365,7 @@ export async function buildAdminMoneyFilter(
         }
       : {}),
 
-    ...(input.academicTermId
+    ...(input.academicTermId && hasEnrollmentFilter
       ? { user: { enrollments: { some: {
           academicTermId: input.academicTermId,
           ...(input.shopCode ? { branch: { name: input.shopCode } } : {}),

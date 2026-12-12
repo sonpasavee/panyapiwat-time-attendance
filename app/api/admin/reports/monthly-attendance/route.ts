@@ -11,11 +11,14 @@ export async function GET(request: Request) {
     const userId = query.has("userId")
       ? idSchema.parse(query.get("userId"))
       : undefined;
+    const academicTermId = query.has("academicTermId")
+      ? idSchema.parse(query.get("academicTermId"))
+      : undefined;
     return json(
       await getAdminMonthlyReport(month, year, {
         shopCode: query.get("shopCode") ?? undefined,
         userId,
-        academicTermId: query.get("academicTermId") ?? undefined,
+        academicTermId,
       }),
     );
   } catch (error) {

@@ -10,8 +10,13 @@ export async function getMyMonthlySummary(
   userId: string,
   month: number,
   year: number,
+  academicTermId?: string,
 ) {
-  const rows = await listMyMonthlyAttendance(userId, monthRange(year, month));
+  const rows = await listMyMonthlyAttendance(
+    userId,
+    monthRange(year, month),
+    academicTermId,
+  );
 
   return {
     month,

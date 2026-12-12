@@ -5,9 +5,10 @@ import { findUserIdsByLatestEnrollment } from "@/repositories/user.repository";
 export function listMyMonthlyAttendance(
   userId: string,
   range: { gte: Date; lt: Date },
+  academicTermId?: string,
 ) {
   return prisma.attendance.findMany({
-    where: { userId, workDate: range },
+    where: { userId, workDate: range, ...(academicTermId ? { academicTermId } : {}) },
     select: { checkInAt: true, checkOutAt: true },
   });
 }
@@ -23,7 +24,17 @@ export async function listAdminMonthlyAttendance(
     where: {
       workDate: range,
       ...(filter.academicTermId
-        ? { user: { enrollments: { some: { academicTermId: filter.academicTermId, ...(filter.shopCode ? { branch: { name: filter.shopCode } } : {}) } } } }
+        ? {
+            academicTermId: filter.academicTermId,
+            ...(filter.shopCode ? { user: {
+              enrollments: {
+                some: {
+                  academicTermId: filter.academicTermId,
+                  branch: { name: filter.shopCode },
+                },
+              },
+            } } : {}),
+          }
         : latestIds ? { userId: { in: latestIds } } : {}),
       ...(filter.userId ? { userId: filter.userId } : {}),
     },

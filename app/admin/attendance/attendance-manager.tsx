@@ -354,7 +354,7 @@ export default function AttendanceManager({
       <form className="card att-filter" role="search" method="get" action="/admin/attendance">
         <input type="hidden" name="month" value={month} />
         <input type="hidden" name="year" value={year} />
-        <select name="academicTermId" className="input att-filter-select att-term" defaultValue={academicTermId} aria-label="ภาคเรียน">
+        <select name="academicTermId" className="input att-filter-select att-term" defaultValue={academicTermId} aria-label="ภาคเรียน" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
           {termOptions.map((term) => <option key={term.id} value={term.id}>ภาค {term.semester}/{term.academicYear}</option>)}
         </select>
         {status && <input type="hidden" name="status" value={status} />}
@@ -381,6 +381,7 @@ export default function AttendanceManager({
             name="shopCode"
             className="input"
             defaultValue={filters.shopCode}
+            onChange={(e) => e.currentTarget.form?.requestSubmit()}
           >
             <option value="">รหัสร้าน (ทั้งหมด)</option>
             {shopCodes.map((shopCode) => (
@@ -388,11 +389,11 @@ export default function AttendanceManager({
             ))}
           </select>
         </div>
-        <select name="gradeLevel" className="input att-filter-select" defaultValue={filters.gradeLevel} aria-label="ชั้นปี">
+        <select name="gradeLevel" className="input att-filter-select" defaultValue={filters.gradeLevel} aria-label="ชั้นปี" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
           <option value="">ทุกชั้นปี</option>
           {[...new Set(classGroupOptions.map((group) => group.yearLevel))].sort((a, b) => a - b).map((yearLevel) => <option key={yearLevel} value={yearLevel}>ปี {yearLevel}</option>)}
         </select>
-        <select name="section" className="input att-filter-select" defaultValue={filters.section} aria-label="ห้อง">
+        <select name="section" className="input att-filter-select" defaultValue={filters.section} aria-label="ห้อง" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
           <option value="">ทุกห้อง</option>
           {[...new Set(classGroupOptions.map((group) => group.section))].sort().map((section) => <option key={section} value={section}>ห้อง {section}</option>)}
         </select>

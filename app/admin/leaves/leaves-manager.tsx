@@ -401,27 +401,27 @@ export default function LeavesManager({
         </div>
         <div className="admin-leaves-shop">
           <label htmlFor="leaves-term" className="sr-only">ภาคเรียน</label>
-          <select id="leaves-term" name="academicTermId" className="input" defaultValue={academicTermId}>
+          <select id="leaves-term" name="academicTermId" className="input" defaultValue={academicTermId} onChange={(e) => e.currentTarget.form?.requestSubmit()}>
             {termOptions.map((term) => <option key={term.id} value={term.id}>ภาค {term.semester}/{term.academicYear}</option>)}
           </select>
         </div>
         <div className="admin-leaves-shop">
           <label htmlFor="leaves-grade" className="sr-only">ชั้นปี</label>
-          <select id="leaves-grade" name="gradeLevel" className="input" defaultValue={gradeLevel}>
+          <select id="leaves-grade" name="gradeLevel" className="input" defaultValue={gradeLevel} onChange={(e) => e.currentTarget.form?.requestSubmit()}>
             <option value="">ทุกชั้นปี</option>
             {[...new Set(classGroupOptions.map((group) => group.yearLevel))].sort((a, b) => a - b).map((level) => <option key={level} value={level}>ปี {level}</option>)}
           </select>
         </div>
         <div className="admin-leaves-shop">
           <label htmlFor="leaves-section" className="sr-only">ห้อง</label>
-          <select id="leaves-section" name="section" className="input" defaultValue={section}>
+          <select id="leaves-section" name="section" className="input" defaultValue={section} onChange={(e) => e.currentTarget.form?.requestSubmit()}>
             <option value="">ทุกห้อง</option>
             {[...new Set(classGroupOptions.filter((group) => !gradeLevel || group.yearLevel === Number(gradeLevel)).map((group) => group.section))].sort().map((room) => <option key={room} value={room}>ห้อง {room}</option>)}
           </select>
         </div>
         <div className="admin-leaves-shop">
           <label htmlFor="admin-leaves-shop" className="sr-only">สาขาฝึกงาน</label>
-          <select id="admin-leaves-shop" name="shopCode" className="input" defaultValue={shopCode}>
+          <select id="admin-leaves-shop" name="shopCode" className="input" defaultValue={shopCode} onChange={(e) => e.currentTarget.form?.requestSubmit()}>
             <option value="">ทุกสาขา</option>
             {shopOptions.map((shop) => <option key={shop} value={shop}>{shop}</option>)}
           </select>

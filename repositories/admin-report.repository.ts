@@ -45,8 +45,22 @@ export function listActiveReportShopCodes() {
 
 export function listReportAcademicTerms() {
   return prisma.academicTerm.findMany({
-    select: { id: true, academicYear: true, semester: true },
+    select: {
+      id: true,
+      academicYear: true,
+      semester: true,
+      startDate: true,
+      endDate: true,
+      isActive: true,
+    },
     orderBy: [{ academicYear: "desc" }, { semester: "desc" }],
+  });
+}
+
+export function findReportAcademicTerm(academicTermId: string) {
+  return prisma.academicTerm.findUnique({
+    where: { id: academicTermId },
+    select: { startDate: true, endDate: true },
   });
 }
 
@@ -58,9 +72,13 @@ export function listReportShopCodesForTerm(academicTermId: string) {
   });
 }
 
-export function listDailyReportAttendance(ids: string[], workDate: Date) {
+export function listDailyReportAttendance(
+  ids: string[],
+  workDate: Date,
+  academicTermId: string,
+) {
   return prisma.attendance.findMany({
-    where: { userId: { in: ids }, workDate },
+    where: { userId: { in: ids }, workDate, academicTermId },
     select: {
       userId: true,
       checkInAt: true,
@@ -89,9 +107,10 @@ export function listDailyReportLeaves(ids: string[], workDate: Date) {
 export function listMonthlyReportAttendance(
   ids: string[],
   range: { gte: Date; lt: Date },
+  academicTermId: string,
 ) {
   return prisma.attendance.findMany({
-    where: { userId: { in: ids }, workDate: range },
+    where: { userId: { in: ids }, workDate: range, academicTermId },
     select: {
       userId: true,
       checkInAt: true,
@@ -129,9 +148,10 @@ export function findReportStudent(userId: string, academicTermId?: string) {
 export function listUserMonthlyDetailAttendance(
   userId: string,
   range: { gte: Date; lt: Date },
+  academicTermId?: string,
 ) {
   return prisma.attendance.findMany({
-    where: { userId, workDate: range },
+    where: { userId, workDate: range, ...(academicTermId ? { academicTermId } : {}) },
     select: {
       workDate: true,
       checkInAt: true,

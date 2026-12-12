@@ -9,9 +9,9 @@ export function listMonthlyFinanceEntries(range: {
   return prisma.moneyEntry.findMany({
     where: {
       attendance: {
+        ...(academicTermId ? { academicTermId } : {}),
         user: {
           role: "STUDENT",
-          ...(academicTermId ? { enrollments: { some: { academicTermId } } } : {}),
         },
         workDate: range,
       },
@@ -49,9 +49,16 @@ export function listMonthlyFinanceEntries(range: {
 export function listMyMoneyEntries(
   userId: string,
   range: { gte: Date; lt: Date },
+  academicTermId?: string,
 ) {
   return prisma.moneyEntry.findMany({
-    where: { attendance: { userId, workDate: range } },
+    where: {
+      attendance: {
+        userId,
+        workDate: range,
+        ...(academicTermId ? { academicTermId } : {}),
+      },
+    },
     include: { attendance: { select: { workDate: true } } },
     orderBy: { createdAt: "asc" },
   });
@@ -60,9 +67,10 @@ export function listMyMoneyEntries(
 export function listMyDailyMoneyAttendances(
   userId: string,
   range: { gte: Date; lt: Date },
+  academicTermId?: string,
 ) {
   return prisma.attendance.findMany({
-    where: { userId, workDate: range },
+    where: { userId, workDate: range, ...(academicTermId ? { academicTermId } : {}) },
     select: {
       workDate: true,
       money: {
@@ -77,6 +85,7 @@ export async function listAdminMoneyEntries(
   where: Prisma.MoneyEntryWhereInput,
   skip: number,
   take: number,
+  academicTermId?: string,
 ) {
   const [items, total] = await Promise.all([
     prisma.moneyEntry.findMany({
@@ -91,7 +100,9 @@ export async function listAdminMoneyEntries(
                 firstName: true,
                 lastName: true,
                 studentId: true,
-                ...currentEnrollmentSelect,
+                ...(academicTermId
+                  ? enrollmentSelectForTerm(academicTermId)
+                  : currentEnrollmentSelect),
               },
             },
           },

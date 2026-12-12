@@ -1,6 +1,7 @@
 import { bangkokWorkDate, monthRange } from "@/lib/time";
 import {
   findReportStudent,
+  findReportAcademicTerm,
   listReportAcademicTerms,
   listReportShopCodesForTerm,
   listDailyReportAttendance,
@@ -11,6 +12,7 @@ import {
   listUserMonthlyDetailAttendance,
   listUserMonthlyDetailLeaves,
 } from "@/repositories/admin-report.repository";
+import { intersectDateRangeWithTerm } from "@/services/academic-term.logic";
 import {
   amountToCents,
   centsToAmount,
@@ -124,14 +126,24 @@ export async function getDailyReport(
   filter: ReportUserFilter,
 ) {
   const workDate = new Date(`${dateISO}T00:00:00.000Z`);
-  const roster = await getRoster(filter);
+  const [roster, term] = await Promise.all([
+    getRoster(filter),
+    findReportAcademicTerm(filter.academicTermId),
+  ]);
   const ids = roster.map((u) => u.id);
+  const dayRange = {
+    gte: workDate,
+    lt: new Date(workDate.getTime() + 24 * 60 * 60 * 1000),
+  };
+  const leaveRange = term
+    ? intersectDateRangeWithTerm(dayRange, term)
+    : null;
 
   const [attendances, leaves] = await Promise.all([
     ids.length === 0
       ? []
-      : listDailyReportAttendance(ids, workDate),
-    ids.length === 0
+      : listDailyReportAttendance(ids, workDate, filter.academicTermId),
+    ids.length === 0 || !leaveRange
       ? []
       : listDailyReportLeaves(ids, workDate),
   ]);
@@ -194,16 +206,22 @@ export async function getMonthlyReportOverview(
   filter: ReportUserFilter,
 ) {
   const range = monthRange(year, month);
-  const roster = await getRoster(filter);
+  const [roster, term] = await Promise.all([
+    getRoster(filter),
+    findReportAcademicTerm(filter.academicTermId),
+  ]);
   const ids = roster.map((u) => u.id);
+  const leaveRange = term
+    ? intersectDateRangeWithTerm(range, term)
+    : null;
 
   const [attendances, leaves] = await Promise.all([
     ids.length === 0
       ? []
-      : listMonthlyReportAttendance(ids, range),
-    ids.length === 0
+      : listMonthlyReportAttendance(ids, range, filter.academicTermId),
+    ids.length === 0 || !leaveRange
       ? []
-      : listMonthlyReportLeaves(ids, range),
+      : listMonthlyReportLeaves(ids, leaveRange),
   ]);
 
   const stats = new Map<
@@ -228,9 +246,11 @@ export async function getMonthlyReportOverview(
   // นับวันลาที่คาบเกี่ยวเดือนนี้แบบไม่ซ้ำวัน แม้มีใบลาซ้อนกัน
   const leaveDates = new Map<string, Set<string>>();
   for (const l of leaves) {
-    const start = l.startDate < range.gte ? range.gte : l.startDate;
+    const leaveStart = leaveRange?.gte ?? range.gte;
+    const leaveEnd = leaveRange?.lt ?? range.lt;
+    const start = l.startDate < leaveStart ? leaveStart : l.startDate;
     const end =
-      l.endDate >= range.lt ? new Date(range.lt.getTime() - 1) : l.endDate;
+      l.endDate >= leaveEnd ? new Date(leaveEnd.getTime() - 1) : l.endDate;
     for (let time = start.getTime(); time <= end.getTime(); time += 86400000) {
       const day = new Date(time).toISOString().slice(0, 10);
       const dates = leaveDates.get(l.userId) ?? new Set<string>();
@@ -287,11 +307,21 @@ export async function getUserMonthlyDetail(
   if (!user) return null;
 
   const range = monthRange(year, month);
+  const term = academicTermId
+    ? await findReportAcademicTerm(academicTermId)
+    : null;
+  const leaveRange = academicTermId
+    ? term
+      ? intersectDateRangeWithTerm(range, term)
+      : null
+    : range;
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
 
   const [attendances, leaves] = await Promise.all([
-    listUserMonthlyDetailAttendance(userId, range),
-    listUserMonthlyDetailLeaves(userId, range),
+    listUserMonthlyDetailAttendance(userId, range, academicTermId),
+    leaveRange
+      ? listUserMonthlyDetailLeaves(userId, leaveRange)
+      : [],
   ]);
 
   const byDate = new Map(
@@ -301,9 +331,11 @@ export async function getUserMonthlyDetail(
   // วันที่ลาที่อยู่ในเดือนนี้ (ใช้ทำกราฟ + แถวตาราง)
   const leaveByDate = new Map<string, "SICK" | "PERSONAL" | "HOLIDAY">();
   for (const l of leaves) {
-    const start = l.startDate < range.gte ? range.gte : l.startDate;
+    const leaveStart = leaveRange?.gte ?? range.gte;
+    const leaveEnd = leaveRange?.lt ?? range.lt;
+    const start = l.startDate < leaveStart ? leaveStart : l.startDate;
     const end =
-      l.endDate >= range.lt ? new Date(range.lt.getTime() - 1) : l.endDate;
+      l.endDate >= leaveEnd ? new Date(leaveEnd.getTime() - 1) : l.endDate;
     for (let t = start.getTime(); t <= end.getTime(); t += 86400000) {
       leaveByDate.set(new Date(t).toISOString().slice(0, 10), l.type);
     }
@@ -364,8 +396,12 @@ export async function getUserMonthlyDetail(
     })),
     leaves: leaves.map((l) => ({
       type: l.type,
-      startDateISO: l.startDate.toISOString().slice(0, 10),
-      endDateISO: l.endDate.toISOString().slice(0, 10),
+      startDateISO: (l.startDate < (leaveRange?.gte ?? range.gte)
+        ? leaveRange?.gte ?? range.gte
+        : l.startDate).toISOString().slice(0, 10),
+      endDateISO: (l.endDate >= (leaveRange?.lt ?? range.lt)
+        ? new Date((leaveRange?.lt ?? range.lt).getTime() - 1)
+        : l.endDate).toISOString().slice(0, 10),
     })),
     totals: {
       attendanceDays,

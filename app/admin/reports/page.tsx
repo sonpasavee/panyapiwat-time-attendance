@@ -10,6 +10,7 @@ import {
   listReportTerms,
 } from "@/services/admin-report.service";
 import { listClassGroupFilters } from "@/services/user.service";
+import { defaultAcademicTermId } from "@/services/academic-term.logic";
 import "./reports.css";
 
 import ExportExcelModal, {
@@ -17,6 +18,7 @@ import ExportExcelModal, {
   type MonthlyExportRow,
 } from "../../components/export-excel-modal";
 import Pager from "../../components/pager";
+import AutoSubmitFilterForm from "../../components/auto-submit-filter-form";
 import {
   addDaysISO,
   AlertIcon,
@@ -124,9 +126,11 @@ export default async function AdminReportsPage({
   const dateParam = str(params.date);
   const date = isValidDateISO(dateParam) ? dateParam : todayISO();
   const terms = await listReportTerms();
-  const termId = terms.some((term) => term.id === str(params.termId))
-    ? str(params.termId)!
-    : terms[0]?.id ?? "";
+  const termId = defaultAcademicTermId(terms, str(params.termId)) ?? "";
+  const selectedTerm = terms.find((term) => term.id === termId);
+  const termDateRangeMissing = Boolean(
+    selectedTerm && (!selectedTerm.startDate || !selectedTerm.endDate),
+  );
   const filter = { academicTermId: termId, ...(q ? { q } : {}), ...(shopCode ? { shopCode } : {}), ...(gradeLevel ? { gradeLevel } : {}), ...(section ? { section } : {}) };
 
   const [daily, monthly, shops, classGroupOptions] = await Promise.all([
@@ -198,6 +202,11 @@ export default async function AdminReportsPage({
 
   return (
     <div className="flex flex-col gap-5">
+      {termDateRangeMissing ? (
+        <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          ยังไม่ได้กำหนดช่วงวันที่ของเทอมนี้ รายงานการลาจะยังไม่รวมวันลา
+        </p>
+      ) : null}
       <div className="admin-reports-head flex flex-wrap items-center gap-3">
         <header className="mr-auto">
           <h1 className="m-0 text-2xl font-bold leading-snug sm:text-[28px]">รายงานชั่วโมงทำงาน</h1>
@@ -342,7 +351,7 @@ export default async function AdminReportsPage({
       )}
 
       <div className="card p-4 sm:p-5">
-        <form
+        <AutoSubmitFilterForm
           method="get"
           className="report-filter"
           role="search"
@@ -417,7 +426,7 @@ export default async function AdminReportsPage({
             ))}
           </select>
           <button type="submit" className="btn btn-primary w-full sm:w-28">ค้นหา</button>
-        </form>
+        </AutoSubmitFilterForm>
       </div>
 
       {view === "daily" ? (

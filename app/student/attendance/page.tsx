@@ -5,9 +5,12 @@ import { bangkokDateKey, formatDate, formatMinutes, formatSpent, formatTime } fr
 import { monthYear, pagination } from "@/validators/api";
 import { monthRange } from "@/lib/time";
 import { listMyAttendance } from "@/services/attendance.service";
+import { getAcademicTerms } from "@/services/user.service";
+import { defaultAcademicTermId } from "@/services/academic-term.logic";
 import { summarizeDailyMoney } from "@/services/money-tracker.logic";
 
 import Pager from "../../components/pager";
+import AutoSubmitFilterForm from "../../components/auto-submit-filter-form";
 import { Badge, Card } from "../../components/ui";
 
 export const instant = false;
@@ -17,6 +20,7 @@ type SearchParams = {
   pageSize?: string | string[];
   month?: string | string[];
   year?: string | string[];
+  academicTermId?: string | string[];
 };
 
 function first(value: string | string[] | undefined) {
@@ -45,22 +49,27 @@ function MonthNavigator({
   basePath,
   month,
   year,
+  academicTermId,
 }: {
   basePath: string;
   month: number;
   year: number;
+  academicTermId?: string;
 }) {
   const prev = month === 1 ? { month: 12, year: year - 1 } : { month: month - 1, year };
   const next = month === 12 ? { month: 1, year: year + 1 } : { month: month + 1, year };
   const arrow =
     "flex h-11 w-11 items-center justify-center rounded-full bg-[#eaf1ff] text-[#1750b8] hover:bg-[#dbe8ff]";
+  const termQuery = academicTermId
+    ? `&academicTermId=${encodeURIComponent(academicTermId)}`
+    : "";
   return (
     <nav
       aria-label="เปลี่ยนเดือน"
       className="card flex items-center gap-2 rounded-full py-1.5 pr-1.5 pl-1.5"
     >
       <Link
-        href={`${basePath}?month=${prev.month}&year=${prev.year}`}
+        href={`${basePath}?month=${prev.month}&year=${prev.year}${termQuery}`}
         aria-label="เดือนก่อนหน้า"
         className={arrow}
       >
@@ -70,7 +79,7 @@ function MonthNavigator({
         {monthLong.format(new Date(year, month - 1, 1))}
       </span>
       <Link
-        href={`${basePath}?month=${next.month}&year=${next.year}`}
+        href={`${basePath}?month=${next.month}&year=${next.year}${termQuery}`}
         aria-label="เดือนถัดไป"
         className={arrow}
       >
@@ -117,6 +126,9 @@ export default async function StudentHistoryPage({
 }) {
   const session = await requireStudentPage();
   const params = await searchParams;
+  const terms = await getAcademicTerms();
+  const requestedTerm = first(params.academicTermId)?.trim();
+  const academicTermId = defaultAcademicTermId(terms, requestedTerm);
   const query = new URLSearchParams({
     ...(first(params.page) ? { page: first(params.page)! } : {}),
     ...(first(params.pageSize) ? { pageSize: first(params.pageSize)! } : {}),
@@ -129,7 +141,11 @@ export default async function StudentHistoryPage({
     }),
   );
 
-  const filter = { userId: session.id, workDate: monthRange(year, month) };
+  const filter = {
+    userId: session.id,
+    ...(academicTermId ? { academicTermId } : {}),
+    workDate: monthRange(year, month),
+  };
   const [history, summary] = await Promise.all([
     listMyAttendance(session.id, filter, skip, pageSize),
     listMyAttendance(session.id, filter, 0, 500),
@@ -149,8 +165,35 @@ export default async function StudentHistoryPage({
             ประวัติการลงเวลาเข้า–ออกงานรายเดือน
           </p>
         </div>
-        <MonthNavigator basePath="/student/attendance" month={month} year={year} />
+        <MonthNavigator
+          basePath="/student/attendance"
+          month={month}
+          year={year}
+          academicTermId={academicTermId}
+        />
       </header>
+
+      {terms.length > 0 ? (
+        <AutoSubmitFilterForm method="get" className="flex flex-wrap items-center gap-3">
+          <input type="hidden" name="month" value={month} />
+          <input type="hidden" name="year" value={year} />
+          <label htmlFor="attendance-term" className="text-sm font-medium">
+            ภาคเรียน
+          </label>
+          <select
+            id="attendance-term"
+            name="academicTermId"
+            defaultValue={academicTermId}
+            className="input min-h-[44px] w-auto"
+          >
+            {terms.map((term) => (
+              <option key={term.id} value={term.id}>
+                ภาค {term.semester}/{term.academicYear}
+              </option>
+            ))}
+          </select>
+        </AutoSubmitFilterForm>
+      ) : null}
 
       <section aria-label="สรุปเดือนนี้" className="grid gap-4 sm:grid-cols-3">
         <StatCard
@@ -261,7 +304,11 @@ export default async function StudentHistoryPage({
 
         <Pager
           pathname="/student/attendance"
-          params={{ month: String(month), year: String(year) }}
+          params={{
+            month: String(month),
+            year: String(year),
+            ...(academicTermId ? { academicTermId } : {}),
+          }}
           page={page}
           totalPages={totalPages}
           numbered

@@ -6,6 +6,7 @@ import { formatSpent } from "@/lib/format";
 import { idSchema, monthYear } from "@/validators/api";
 import { getUserById } from "@/services/user.service";
 import { getAcademicTerms } from "@/services/user.service";
+import { defaultAcademicTermId } from "@/services/academic-term.logic";
 import {
   amountToCents,
   centsToAmount,
@@ -68,7 +69,7 @@ export default async function AdminFinanceDetailPage({
   const query = await searchParams;
   const terms = await getAcademicTerms();
   const requestedTerm = str(query.academicTermId);
-  const academicTermId = terms.some((term) => term.id === requestedTerm) ? requestedTerm : terms[0]?.id;
+  const academicTermId = defaultAcademicTermId(terms, requestedTerm);
 
   let validId = "";
   try {
@@ -98,7 +99,12 @@ export default async function AdminFinanceDetailPage({
   }
   if (user.role !== "STUDENT") notFound();
 
-  const report = await getMyDailyMoney(validId, month, year);
+  const report = await getMyDailyMoney(
+    validId,
+    month,
+    year,
+    academicTermId,
+  );
 
   const sum = (pick: (d: (typeof report.days)[number]) => string) =>
     centsToAmount(

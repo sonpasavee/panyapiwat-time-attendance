@@ -1,7 +1,10 @@
 import { ApiError } from "@/lib/api";
-import { bangkokWorkDate } from "@/lib/time";
+import { bangkokWorkDate, monthRange } from "@/lib/time";
 import type { Prisma } from "@/app/generated/prisma/client";
-import { findUserIdsByLatestEnrollment } from "@/repositories/user.repository";
+import {
+  findAcademicTermDateRange,
+  findUserIdsByLatestEnrollment,
+} from "@/repositories/user.repository";
 import {
   countAdminLeaveTypes,
   createLeave as createLeaveRecord,
@@ -14,6 +17,7 @@ import {
   updateMyLeave as updateMyLeaveRecord,
 } from "@/repositories/leave.repository";
 import { leaveRangeError } from "@/services/leave.logic";
+import { intersectDateRangeWithTerm } from "@/services/academic-term.logic";
 
 type LeaveInput = {
   leaveType?: "HOLIDAY" | "SICK" | "PERSONAL";
@@ -109,8 +113,23 @@ export function getLeaveForDate(userId: string, workDate: Date) {
   return findLeaveCoveringDate(userId, workDate);
 }
 
-export async function listMyLeaves(userId: string, skip: number, take: number) {
-  return listMyLeavesRecord(userId, skip, take);
+export async function listMyLeaves(
+  userId: string,
+  skip: number,
+  take: number,
+  academicTermId?: string,
+) {
+  if (!academicTermId) return listMyLeavesRecord(userId, skip, take);
+
+  const term = await findAcademicTermDateRange(academicTermId);
+  if (!term?.startDate || !term.endDate) {
+    return { items: [], total: 0 };
+  }
+
+  return listMyLeavesRecord(userId, skip, take, {
+    gte: term.startDate,
+    lt: new Date(term.endDate.getTime() + 24 * 60 * 60 * 1000),
+  });
 }
 
 export async function getMyLeave(userId: string, id: string) {
@@ -186,6 +205,9 @@ export async function buildAdminLeaveFilter(input: {
   q?: string;
 }) {
   const hasEnrollmentFilter = Boolean(input.shopCode || input.gradeLevel || input.section);
+  const term = input.academicTermId
+    ? await findAcademicTermDateRange(input.academicTermId)
+    : null;
   const latestIds = !input.academicTermId && hasEnrollmentFilter
     ? await findUserIdsByLatestEnrollment({ branchName: input.shopCode, yearLevel: input.gradeLevel, section: input.section })
     : undefined;
@@ -202,6 +224,9 @@ export async function buildAdminLeaveFilter(input: {
         } } : {}),
       },
     };
+    if (!term?.startDate || !term.endDate) {
+      userConditions.id = { in: [] };
+    }
   } else if (hasEnrollmentFilter) {
     userConditions.id = { in: latestIds ?? [] };
   }
@@ -213,14 +238,37 @@ export async function buildAdminLeaveFilter(input: {
     ];
   }
 
+  const monthDateRange = input.month && input.year
+    ? monthRange(input.year, input.month)
+    : undefined;
+  const termRange = term?.startDate && term.endDate
+    ? {
+        startDate: term.startDate,
+        endDate: term.endDate,
+      }
+    : null;
+  const dateRange = input.academicTermId
+    ? termRange
+      ? intersectDateRangeWithTerm(
+          monthDateRange ?? {
+            gte: termRange.startDate,
+            lt: new Date(termRange.endDate.getTime() + 24 * 60 * 60 * 1000),
+          },
+          termRange,
+        )
+      : null
+    : monthDateRange ?? null;
+  if (input.academicTermId && !dateRange) {
+    userConditions.id = { in: [] };
+  }
+
   return {
     ...(input.type ? { type: input.type } : {}),
-
-    ...(input.month && input.year
+    ...(dateRange
       ? {
           AND: [
-            { startDate: { lt: new Date(Date.UTC(input.year, input.month, 1)) } },
-            { endDate: { gte: new Date(Date.UTC(input.year, input.month - 1, 1)) } },
+            { startDate: { lt: dateRange.lt } },
+            { endDate: { gte: dateRange.gte } },
           ],
         }
       : {}),
