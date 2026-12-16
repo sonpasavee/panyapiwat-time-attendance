@@ -126,6 +126,8 @@ export default function LeavesManager({
   view,
   month,
   year,
+  canGoPrevious,
+  canGoNext,
   filters,
   linkBase,
   todayISO,
@@ -145,6 +147,8 @@ export default function LeavesManager({
   view: "student" | "date" | "timeline";
   month: number;
   year: number;
+  canGoPrevious: boolean;
+  canGoNext: boolean;
   filters: { q: string; shopCode: string; type: "" | LeaveRow["type"] };
   linkBase: Record<string, string>;
   todayISO: string;
@@ -292,19 +296,19 @@ export default function LeavesManager({
             </Link>
           </nav>
           <nav aria-label="เปลี่ยนเดือน" className="admin-leaves-monthnav">
-            <Link
+            {canGoPrevious ? <Link
               href={withParams({ ...navBase }, { month: String(prev.month), year: String(prev.year) })}
               aria-label="เดือนก่อนหน้า"
             >
               ‹
-            </Link>
+            </Link> : <span aria-disabled="true" style={{ opacity: 0.4, cursor: "not-allowed", minWidth: 44, width: 44, height: 44, borderRadius: "50%", background: "#eaf1ff", color: "#1750b8", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>‹</span>}
             <span>{monthLabelText(year, month)}</span>
-            <Link
+            {canGoNext ? <Link
               href={withParams({ ...navBase }, { month: String(next.month), year: String(next.year) })}
               aria-label="เดือนถัดไป"
             >
               ›
-            </Link>
+            </Link> : <span aria-disabled="true" style={{ opacity: 0.4, cursor: "not-allowed", minWidth: 44, width: 44, height: 44, borderRadius: "50%", background: "#eaf1ff", color: "#1750b8", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>›</span>}
           </nav>
           <ExportCsvButton href={exportHref} />
         </div>

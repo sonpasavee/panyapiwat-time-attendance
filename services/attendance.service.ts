@@ -1,6 +1,6 @@
 import { ApiError } from "@/lib/api";
 import type { Prisma } from "@/app/generated/prisma/client";
-import { findUserIdsByLatestEnrollment } from "@/repositories/user.repository";
+import { findAcademicTermDateRange, findUserIdsByLatestEnrollment } from "@/repositories/user.repository";
 import {
   checkoutAttendance,
   countAttendance,
@@ -31,6 +31,14 @@ import {
   checkOutRuleError,
   resolveCheckInTerm,
 } from "@/services/attendance.logic";
+import { intersectDateRangeWithTerm } from "@/services/academic-term.logic";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function emptyDateRange() {
+  const empty = new Date(0);
+  return { gte: empty, lt: empty };
+}
 
 type MoneyInput = {
   cashAmount?: string;
@@ -307,14 +315,27 @@ export async function listMyAttendance(
   skip: number,
   take: number,
 ) {
+  let boundedWorkDate = where.workDate;
+  if (where.academicTermId) {
+    const term = await findAcademicTermDateRange(where.academicTermId);
+    if (!term?.startDate || !term.endDate) {
+      boundedWorkDate = emptyDateRange();
+    } else {
+      const range = boundedWorkDate ?? {
+        gte: term.startDate,
+        lt: new Date(term.endDate.getTime() + DAY_MS),
+      };
+      boundedWorkDate = intersectDateRangeWithTerm(range, term) ?? emptyDateRange();
+    }
+  }
   const { items, total } = await listMyAttendanceRecords(
-    where,
+    { ...where, ...(boundedWorkDate ? { workDate: boundedWorkDate } : {}) },
     {
       userId,
       ...(where.academicTermId
         ? { academicTermId: where.academicTermId }
         : {}),
-      ...(where.workDate ? { workDate: where.workDate } : {}),
+      ...(boundedWorkDate ? { workDate: boundedWorkDate } : {}),
     },
     skip,
     take,
@@ -455,17 +476,28 @@ export async function buildAdminAttendanceFilter(input: {
   query?: string;
 }): Promise<Prisma.AttendanceWhereInput> {
   const conditions: Prisma.AttendanceWhereInput[] = [];
+  let dateRange = input.monthRange;
+
+  if (input.date) {
+    const dayStart = new Date(`${input.date}T00:00:00.000Z`);
+    dateRange = { gte: dayStart, lt: new Date(dayStart.getTime() + DAY_MS) };
+  }
 
   if (input.academicTermId) {
     conditions.push({ academicTermId: input.academicTermId });
+    const term = await findAcademicTermDateRange(input.academicTermId);
+    const termRange = term?.startDate && term.endDate
+      ? { gte: term.startDate, lt: new Date(term.endDate.getTime() + DAY_MS) }
+      : null;
+    dateRange = termRange
+      ? dateRange
+        ? intersectDateRangeWithTerm(dateRange, term)
+        : termRange
+      : emptyDateRange();
   }
 
-  if (input.date) {
-    conditions.push({
-      workDate: new Date(`${input.date}T00:00:00.000Z`),
-    });
-  } else if (input.monthRange) {
-    conditions.push({ workDate: input.monthRange });
+  if (dateRange) {
+    conditions.push({ workDate: dateRange });
   }
 
   if (input.status === "checked-in") {

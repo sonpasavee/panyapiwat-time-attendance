@@ -13,7 +13,7 @@ import {
   listAdminLeaveUserIds,
   listAdminLeaves,
 } from "@/services/leave.service";
-import { defaultAcademicTermId } from "@/services/academic-term.logic";
+import { canShiftMonthWithinTerm, clampMonthToTerm, defaultAcademicTermId } from "@/services/academic-term.logic";
 
 import LeavesManager, { type LeaveRow } from "./leaves-manager";
 import "./admin-leaves.css";
@@ -106,12 +106,13 @@ export default async function AdminLeavesPage({
   if (q) raw.q = q;
   const filters = adminLeavesQuerySchema.parse(raw);
 
-  const { month, year } = monthYear(
+  const requestedMonth = monthYear(
     new URLSearchParams({
       ...(first(params.month)?.trim() ? { month: first(params.month)!.trim() } : {}),
       ...(first(params.year)?.trim() ? { year: first(params.year)!.trim() } : {}),
     }),
   );
+  const { month, year } = clampMonthToTerm(requestedMonth.month, requestedMonth.year, selectedTerm);
 
   const baseWhere = await buildAdminLeaveFilter({
     type: undefined,
@@ -249,6 +250,8 @@ export default async function AdminLeavesPage({
       view={view}
       month={month}
       year={year}
+      canGoPrevious={canShiftMonthWithinTerm(month, year, -1, selectedTerm)}
+      canGoNext={canShiftMonthWithinTerm(month, year, 1, selectedTerm)}
       filters={{ q, shopCode, type: filters.type ?? "" }}
       linkBase={linkBase}
       termOptions={terms}

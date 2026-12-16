@@ -6,7 +6,7 @@ import { monthYear, pagination } from "@/validators/api";
 import { monthRange } from "@/lib/time";
 import { listMyAttendance } from "@/services/attendance.service";
 import { getAcademicTerms } from "@/services/user.service";
-import { defaultAcademicTermId } from "@/services/academic-term.logic";
+import { canShiftMonthWithinTerm, clampMonthToTerm, defaultAcademicTermId } from "@/services/academic-term.logic";
 import { summarizeDailyMoney } from "@/services/money-tracker.logic";
 
 import Pager from "../../components/pager";
@@ -50,11 +50,15 @@ function MonthNavigator({
   month,
   year,
   academicTermId,
+  canGoPrevious,
+  canGoNext,
 }: {
   basePath: string;
   month: number;
   year: number;
   academicTermId?: string;
+  canGoPrevious: boolean;
+  canGoNext: boolean;
 }) {
   const prev = month === 1 ? { month: 12, year: year - 1 } : { month: month - 1, year };
   const next = month === 12 ? { month: 1, year: year + 1 } : { month: month + 1, year };
@@ -68,23 +72,27 @@ function MonthNavigator({
       aria-label="เปลี่ยนเดือน"
       className="card flex items-center gap-2 rounded-full py-1.5 pr-1.5 pl-1.5"
     >
-      <Link
+      {canGoPrevious ? <Link
         href={`${basePath}?month=${prev.month}&year=${prev.year}${termQuery}`}
         aria-label="เดือนก่อนหน้า"
         className={arrow}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6" /></svg>
-      </Link>
+      </Link> : <span aria-disabled="true" className={`${arrow} cursor-not-allowed opacity-40`}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6" /></svg>
+      </span>}
       <span className="min-w-[110px] text-center text-[15px] font-semibold">
         {monthLong.format(new Date(year, month - 1, 1))}
       </span>
-      <Link
+      {canGoNext ? <Link
         href={`${basePath}?month=${next.month}&year=${next.year}${termQuery}`}
         aria-label="เดือนถัดไป"
         className={arrow}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 6l6 6-6 6" /></svg>
-      </Link>
+      </Link> : <span aria-disabled="true" className={`${arrow} cursor-not-allowed opacity-40`}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 6l6 6-6 6" /></svg>
+      </span>}
     </nav>
   );
 }
@@ -134,12 +142,14 @@ export default async function StudentHistoryPage({
     ...(first(params.pageSize) ? { pageSize: first(params.pageSize)! } : {}),
   });
   const { page, pageSize, skip } = pagination(query);
-  const { month, year } = monthYear(
+  const requestedMonth = monthYear(
     new URLSearchParams({
       ...(first(params.month) ? { month: first(params.month)! } : {}),
       ...(first(params.year) ? { year: first(params.year)! } : {}),
     }),
   );
+  const selectedTerm = terms.find((term) => term.id === academicTermId);
+  const { month, year } = clampMonthToTerm(requestedMonth.month, requestedMonth.year, selectedTerm);
 
   const filter = {
     userId: session.id,
@@ -170,6 +180,8 @@ export default async function StudentHistoryPage({
           month={month}
           year={year}
           academicTermId={academicTermId}
+          canGoPrevious={canShiftMonthWithinTerm(month, year, -1, selectedTerm)}
+          canGoNext={canShiftMonthWithinTerm(month, year, 1, selectedTerm)}
         />
       </header>
 

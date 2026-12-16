@@ -119,7 +119,7 @@ export default function AcademicTermForm() {
               </span>
               <div>
                 <h2 id="create-term-title">สร้างภาคเรียนใหม่</h2>
-                <p id="create-term-description">เพิ่มเทอมใหม่เข้าสู่ระบบ และกำหนดช่วงวันเพื่อใช้คำนวณวันลา</p>
+                <p id="create-term-description">กำหนดวันเริ่มและวันสิ้นสุดเพื่อควบคุมการลงเวลาและกรองข้อมูลของแต่ละเทอม</p>
               </div>
             </header>
             <form onSubmit={handleSubmit} className="terms-create-modal-form">
@@ -153,7 +153,7 @@ export default function AcademicTermForm() {
                   <input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
                 </label>
               </div>
-              <p className="terms-create-hint">ไม่บังคับตอนสร้าง ตั้งค่าวันได้ แต่ต้องกำหนดก่อนเปิดใช้งาน</p>
+              <p className="terms-create-hint">ตั้งค่าวันภายหลังได้ แต่ต้องกำหนดก่อนเปิดใช้งาน และช่วงวันนี้ใช้กับการลงเวลา รายงาน การเงิน และการลา</p>
               {error ? <p role="alert" className="terms-alert">{error}</p> : null}
               <footer className="terms-action-buttons">
                 <button type="button" className="terms-confirm-cancel" autoFocus disabled={isSubmitting}

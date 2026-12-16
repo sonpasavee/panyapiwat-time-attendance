@@ -27,6 +27,7 @@
 .student-month-arrows{display:flex;gap:6px}
 .student-month-arrows a{display:flex;width:32px;height:32px;align-items:center;justify-content:center;border:1px solid #e3e9f2;border-radius:9px;background:#fff;color:#0f1f3a;font-size:20px;line-height:1;text-decoration:none}
 .student-month-arrows a:hover{background:#eaf1ff;color:#1750b8}
+.student-month-arrows .student-month-arrow-disabled{display:flex;width:32px;height:32px;align-items:center;justify-content:center;border:1px solid #e3e9f2;border-radius:9px;background:#fff;color:#0f1f3a;font-size:20px;line-height:1;opacity:.4;cursor:not-allowed}
 .student-calendar-legend{display:flex;align-items:center;justify-content:flex-end;gap:10px;color:#5b6b82;font-size:10px;white-space:nowrap}
 .student-calendar-legend span{display:inline-flex;align-items:center;gap:4px}
 .student-calendar-legend i{width:9px;height:9px;border-radius:3px}

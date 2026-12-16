@@ -6,7 +6,7 @@ import { formatSpent } from "@/lib/format";
 import { idSchema, monthYear } from "@/validators/api";
 import { getUserById } from "@/services/user.service";
 import { getAcademicTerms } from "@/services/user.service";
-import { defaultAcademicTermId } from "@/services/academic-term.logic";
+import { canShiftMonthWithinTerm, clampMonthToTerm, defaultAcademicTermId } from "@/services/academic-term.logic";
 import {
   amountToCents,
   centsToAmount,
@@ -90,6 +90,8 @@ export default async function AdminFinanceDetailPage({
   } catch {
     notFound();
   }
+  const selectedTerm = terms.find((term) => term.id === academicTermId);
+  ({ month, year } = clampMonthToTerm(month, year, selectedTerm));
 
   let user;
   try {
@@ -191,13 +193,13 @@ export default async function AdminFinanceDetailPage({
         </div>
         <div className="fin-head-actions">
           <nav aria-label="เปลี่ยนเดือน" className="fin-monthnav">
-            <Link href={monthHref(prev.month, prev.year)} aria-label="เดือนก่อนหน้า">
+          {canShiftMonthWithinTerm(month, year, -1, selectedTerm) ? <Link href={monthHref(prev.month, prev.year)} aria-label="เดือนก่อนหน้า">
               ‹
-            </Link>
+          </Link> : <span aria-disabled="true" style={{ opacity: 0.4, cursor: "not-allowed", minWidth: 44, width: 44, height: 44, borderRadius: "50%", background: "#eaf1ff", color: "#1750b8", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>‹</span>}
             <span>{monthLongFmt.format(new Date(Date.UTC(year, month - 1, 1)))}</span>
-            <Link href={monthHref(next.month, next.year)} aria-label="เดือนถัดไป">
+          {canShiftMonthWithinTerm(month, year, 1, selectedTerm) ? <Link href={monthHref(next.month, next.year)} aria-label="เดือนถัดไป">
               ›
-            </Link>
+          </Link> : <span aria-disabled="true" style={{ opacity: 0.4, cursor: "not-allowed", minWidth: 44, width: 44, height: 44, borderRadius: "50%", background: "#eaf1ff", color: "#1750b8", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>›</span>}
           </nav>
           <ExportMoneyButton
             filename={`การเงิน_${user.studentId ?? user.id}_${year}-${String(month).padStart(2, "0")}.xlsx`}

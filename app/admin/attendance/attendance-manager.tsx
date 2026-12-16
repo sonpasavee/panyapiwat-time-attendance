@@ -67,6 +67,10 @@ const monthShort = new Intl.DateTimeFormat("th-TH", {
   timeZone: "Asia/Bangkok",
   month: "short",
 });
+const monthLong = new Intl.DateTimeFormat("th-TH", {
+  timeZone: "Asia/Bangkok",
+  month: "long",
+});
 const yearFmt = new Intl.DateTimeFormat("th-TH", {
   timeZone: "Asia/Bangkok",
   year: "numeric",
@@ -88,7 +92,7 @@ function fmtDayMonth(isoDate: string) {
 
 function fmtFullDate(isoDate: string) {
   const d = new Date(`${isoDate}T00:00:00Z`);
-  return `${dayNum.format(d)} ${monthShort.format(d)} ${yearFmt.format(d)}`;
+  return `${dayNum.format(d)} ${monthLong.format(d)} ${yearFmt.format(d)}`;
 }
 
 const IMAGE_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -150,6 +154,8 @@ export default function AttendanceManager({
   month,
   year,
   monthLabel,
+  canGoPrevious,
+  canGoNext,
   linkBase,
   filters,
   shopCodes,
@@ -167,6 +173,8 @@ export default function AttendanceManager({
   month: number;
   year: number;
   monthLabel: string;
+  canGoPrevious: boolean;
+  canGoNext: boolean;
   linkBase: Record<string, string>;
   filters: { q: string; shopCode: string; gradeLevel: string; section: string; date: string; sort: "asc" | "desc" };
   shopCodes: string[];
@@ -309,19 +317,19 @@ export default function AttendanceManager({
         </div>
         <div className="att-head-actions">
           <nav aria-label="เปลี่ยนเดือน" className="att-monthnav">
-            <Link
+            {canGoPrevious ? <Link
               href={withParams(linkBase, { month: String(prev.month), year: String(prev.year) })}
               aria-label="เดือนก่อนหน้า"
             >
               ‹
-            </Link>
+            </Link> : <span aria-disabled="true" style={{ opacity: 0.4, cursor: "not-allowed", minWidth: 44, width: 44, height: 44, borderRadius: "50%", background: "#eaf1ff", color: "#1750b8", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>‹</span>}
             <span>{monthLabel}</span>
-            <Link
+            {canGoNext ? <Link
               href={withParams(linkBase, { month: String(next.month), year: String(next.year) })}
               aria-label="เดือนถัดไป"
             >
               ›
-            </Link>
+            </Link> : <span aria-disabled="true" style={{ opacity: 0.4, cursor: "not-allowed", minWidth: 44, width: 44, height: 44, borderRadius: "50%", background: "#eaf1ff", color: "#1750b8", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>›</span>}
           </nav>
           <ExportCsvButton
             filename={csvFilename}

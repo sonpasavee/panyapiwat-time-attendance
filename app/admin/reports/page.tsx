@@ -10,7 +10,7 @@ import {
   listReportTerms,
 } from "@/services/admin-report.service";
 import { listClassGroupFilters } from "@/services/user.service";
-import { defaultAcademicTermId } from "@/services/academic-term.logic";
+import { canShiftDateWithinTerm, canShiftMonthWithinTerm, clampMonthToTerm, defaultAcademicTermId } from "@/services/academic-term.logic";
 import "./reports.css";
 
 import ExportExcelModal, {
@@ -116,7 +116,7 @@ export default async function AdminReportsPage({
   )
     ? requestedPageSize
     : DEFAULT_REPORT_PAGE_SIZE;
-  const { month, year } = monthYear(
+  const requestedMonth = monthYear(
     new URLSearchParams({
       ...(str(params.month) ? { month: str(params.month)! } : {}),
       ...(str(params.year) ? { year: str(params.year)! } : {}),
@@ -124,10 +124,16 @@ export default async function AdminReportsPage({
   );
 
   const dateParam = str(params.date);
-  const date = isValidDateISO(dateParam) ? dateParam : todayISO();
+  let date = isValidDateISO(dateParam) ? dateParam : todayISO();
   const terms = await listReportTerms();
   const termId = defaultAcademicTermId(terms, str(params.termId)) ?? "";
   const selectedTerm = terms.find((term) => term.id === termId);
+  if (selectedTerm?.startDate && selectedTerm.endDate) {
+    const start = selectedTerm.startDate.toISOString().slice(0, 10);
+    const end = selectedTerm.endDate.toISOString().slice(0, 10);
+    date = date < start ? start : date > end ? end : date;
+  }
+  const { month, year } = clampMonthToTerm(requestedMonth.month, requestedMonth.year, selectedTerm);
   const termDateRangeMissing = Boolean(
     selectedTerm && (!selectedTerm.startDate || !selectedTerm.endDate),
   );
@@ -238,39 +244,39 @@ export default async function AdminReportsPage({
 
         {view === "daily" ? (
           <div className="card flex items-center gap-1 !rounded-full py-1.5 pl-2 pr-3">
-            <Link
+            {canShiftDateWithinTerm(date, -1, selectedTerm) ? <Link
               href={dailyHref(addDaysISO(date, -1))}
               aria-label="วันก่อนหน้า"
               className="flex h-11 w-11 items-center justify-center rounded-full bg-[#eef3fa] text-[#33425b] no-underline"
             >
               <ChevronLeftIcon />
-            </Link>
+            </Link> : <span aria-disabled="true" className="flex h-11 w-11 items-center justify-center rounded-full bg-[#eef3fa] text-[#33425b] opacity-40"><ChevronLeftIcon /></span>}
             <span className="whitespace-nowrap px-2 text-[15px] font-bold">{shortDayLabel(date)}</span>
-            <Link
+            {canShiftDateWithinTerm(date, 1, selectedTerm) ? <Link
               href={dailyHref(addDaysISO(date, 1))}
               aria-label="วันถัดไป"
               className="flex h-11 w-11 items-center justify-center rounded-full bg-[#eef3fa] text-[#33425b] no-underline"
             >
               <ChevronRightIcon />
-            </Link>
+            </Link> : <span aria-disabled="true" className="flex h-11 w-11 items-center justify-center rounded-full bg-[#eef3fa] text-[#33425b] opacity-40"><ChevronRightIcon /></span>}
           </div>
         ) : (
           <div className="card flex items-center gap-1 !rounded-full py-1.5 pl-2 pr-3">
-            <Link
+            {canShiftMonthWithinTerm(month, year, -1, selectedTerm) ? <Link
               href={monthlyHref(prevMonth.month, prevMonth.year)}
               aria-label="เดือนก่อนหน้า"
               className="flex h-11 w-11 items-center justify-center rounded-full bg-[#eef3fa] text-[#33425b] no-underline"
             >
               <ChevronLeftIcon />
-            </Link>
+            </Link> : <span aria-disabled="true" className="flex h-11 w-11 items-center justify-center rounded-full bg-[#eef3fa] text-[#33425b] opacity-40"><ChevronLeftIcon /></span>}
             <span className="whitespace-nowrap px-2 text-[15px] font-bold">{monthLabel(month, year)}</span>
-            <Link
+            {canShiftMonthWithinTerm(month, year, 1, selectedTerm) ? <Link
               href={monthlyHref(nextMonth.month, nextMonth.year)}
               aria-label="เดือนถัดไป"
               className="flex h-11 w-11 items-center justify-center rounded-full bg-[#eef3fa] text-[#33425b] no-underline"
             >
               <ChevronRightIcon />
-            </Link>
+            </Link> : <span aria-disabled="true" className="flex h-11 w-11 items-center justify-center rounded-full bg-[#eef3fa] text-[#33425b] opacity-40"><ChevronRightIcon /></span>}
           </div>
         )}
 

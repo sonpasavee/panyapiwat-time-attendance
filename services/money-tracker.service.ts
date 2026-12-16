@@ -1,5 +1,5 @@
 import { monthRange } from "@/lib/time";
-import { findUserIdsByLatestEnrollment } from "@/repositories/user.repository";
+import { findAcademicTermDateRange, findUserIdsByLatestEnrollment } from "@/repositories/user.repository";
 import {
   listAdminMoneyEntries as listAdminMoneyEntriesRecord,
   listMonthlyFinanceEntries,
@@ -14,6 +14,16 @@ import {
   summarizeMoneyEntries,
   type DailyMoneySummary,
 } from "@/services/money-tracker.logic";
+import { intersectDateRangeWithTerm } from "@/services/academic-term.logic";
+
+async function monthRangeForTerm(month: number, year: number, academicTermId?: string) {
+  const range = monthRange(year, month);
+  if (!academicTermId) return range;
+  const term = await findAcademicTermDateRange(academicTermId);
+  return term?.startDate && term.endDate
+    ? intersectDateRangeWithTerm(range, term) ?? { gte: new Date(0), lt: new Date(0) }
+    : { gte: new Date(0), lt: new Date(0) };
+}
 
 export type FinanceUserRow = {
   user: {
@@ -87,7 +97,10 @@ export async function getMonthlyFinance(
   academicTermId?: string,
   filter?: FinanceFilter,
 ) {
-  const entries = await listMonthlyFinanceEntries(monthRange(year, month), academicTermId);
+  const entries = await listMonthlyFinanceEntries(
+    await monthRangeForTerm(month, year, academicTermId),
+    academicTermId,
+  );
 
   // จับกลุ่มตาม attendance (1 วันของ 1 คน) แล้วสรุป IN−OUT
   const byAttendance = new Map<
@@ -234,7 +247,7 @@ export async function getMyMoneyReport(
 ) {
   const entries = await listMyMoneyEntries(
     userId,
-    monthRange(year, month),
+    await monthRangeForTerm(month, year, academicTermId),
     academicTermId,
   );
 
@@ -273,7 +286,7 @@ export async function getMyDailyMoney(
 ) {
   const attendances = await listMyDailyMoneyAttendances(
     userId,
-    monthRange(year, month),
+    await monthRangeForTerm(month, year, academicTermId),
     academicTermId,
   );
 
@@ -354,7 +367,7 @@ export async function buildAdminMoneyFilter(
     ? await findUserIdsByLatestEnrollment({ branchName: input.shopCode, yearLevel: input.gradeLevel, section: input.section })
     : undefined;
   const attendanceFilter = {
-    workDate: monthRange(year, month),
+    workDate: await monthRangeForTerm(month, year, input.academicTermId),
     ...(input.academicTermId
       ? { academicTermId: input.academicTermId }
       : {}),

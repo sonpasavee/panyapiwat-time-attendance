@@ -9,7 +9,7 @@ import {
 } from "@/services/money-tracker.logic";
 import { getMonthlyFinance } from "@/services/money-tracker.service";
 import { getAcademicTerms, listClassGroupFilters } from "@/services/user.service";
-import { defaultAcademicTermId } from "@/services/academic-term.logic";
+import { canShiftMonthWithinTerm, clampMonthToTerm, defaultAcademicTermId } from "@/services/academic-term.logic";
 
 import ExportMoneyButton from "./export-money-button";
 import AutoSubmitFilterForm from "../../components/auto-submit-filter-form";
@@ -101,12 +101,13 @@ export default async function AdminFinancePage({
   const gradeRaw = str(params.gradeLevel);
   const gradeLevel = gradeRaw && /^\d+$/.test(gradeRaw) ? Number(gradeRaw) : undefined;
   const section = str(params.section) ?? "";
-  const { month, year } = monthYear(
+  const requestedMonth = monthYear(
     new URLSearchParams({
       ...(str(params.month) ? { month: str(params.month)! } : {}),
       ...(str(params.year) ? { year: str(params.year)! } : {}),
     }),
   );
+  const { month, year } = clampMonthToTerm(requestedMonth.month, requestedMonth.year, selectedTerm);
 
   const [{ users, days }, classGroupOptions] = await Promise.all([
     getMonthlyFinance(month, year, academicTermId, {
@@ -189,19 +190,19 @@ export default async function AdminFinancePage({
             </Link>
           </nav>
           <nav aria-label="เปลี่ยนเดือน" className="fin-monthnav">
-            <Link
+            {canShiftMonthWithinTerm(month, year, -1, selectedTerm) ? <Link
               href={withParams(linkBase, { month: String(prev.month), year: String(prev.year) })}
               aria-label="เดือนก่อนหน้า"
             >
               ‹
-            </Link>
+            </Link> : <span aria-disabled="true" style={{ opacity: 0.4, cursor: "not-allowed", minWidth: 44, width: 44, height: 44, borderRadius: "50%", background: "#eaf1ff", color: "#1750b8", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>‹</span>}
             <span>{monthLongFmt.format(new Date(Date.UTC(year, month - 1, 1)))}</span>
-            <Link
+            {canShiftMonthWithinTerm(month, year, 1, selectedTerm) ? <Link
               href={withParams(linkBase, { month: String(next.month), year: String(next.year) })}
               aria-label="เดือนถัดไป"
             >
               ›
-            </Link>
+            </Link> : <span aria-disabled="true" style={{ opacity: 0.4, cursor: "not-allowed", minWidth: 44, width: 44, height: 44, borderRadius: "50%", background: "#eaf1ff", color: "#1750b8", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>›</span>}
           </nav>
           <ExportMoneyButton
             filename={`การเงิน_${monthSlug}.xlsx`}

@@ -66,6 +66,48 @@ export type TermDateRange = {
   endDate: Date | null;
 };
 
+export function clampMonthToTerm<T extends { startDate: Date | null; endDate: Date | null }>(
+  month: number,
+  year: number,
+  term?: T,
+) {
+  if (!term?.startDate || !term.endDate) return { month, year };
+
+  const requested = year * 12 + month - 1;
+  const first = term.startDate.getUTCFullYear() * 12 + term.startDate.getUTCMonth();
+  const last = term.endDate.getUTCFullYear() * 12 + term.endDate.getUTCMonth();
+  const bounded = Math.min(Math.max(requested, first), last);
+  return { month: (bounded % 12) + 1, year: Math.floor(bounded / 12) };
+}
+
+export function canShiftMonthWithinTerm(
+  month: number,
+  year: number,
+  delta: number,
+  term?: { startDate: Date | null; endDate: Date | null },
+) {
+  const shifted = new Date(Date.UTC(year, month - 1 + delta, 1));
+  const bounded = clampMonthToTerm(
+    shifted.getUTCMonth() + 1,
+    shifted.getUTCFullYear(),
+    term,
+  );
+  return bounded.month !== month || bounded.year !== year;
+}
+
+export function canShiftDateWithinTerm(
+  dateISO: string,
+  delta: number,
+  term?: { startDate: Date | null; endDate: Date | null },
+) {
+  if (!term?.startDate || !term.endDate) return true;
+  const shifted = new Date(`${dateISO}T00:00:00.000Z`);
+  shifted.setUTCDate(shifted.getUTCDate() + delta);
+  const shiftedISO = shifted.toISOString().slice(0, 10);
+  return shiftedISO >= term.startDate.toISOString().slice(0, 10) &&
+    shiftedISO <= term.endDate.toISOString().slice(0, 10);
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function intersectDateRangeWithTerm(

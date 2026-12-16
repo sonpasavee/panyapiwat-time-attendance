@@ -12,7 +12,7 @@ import {
   listAdminAttendance,
 } from "@/services/attendance.service";
 import { getAcademicTerms, listShopCodes, listClassGroupFilters } from "@/services/user.service";
-import { defaultAcademicTermId } from "@/services/academic-term.logic";
+import { canShiftMonthWithinTerm, clampMonthToTerm, defaultAcademicTermId } from "@/services/academic-term.logic";
 
 import Pager from "../../components/pager";
 import AttendanceManager, { type AttendanceRow } from "./attendance-manager";
@@ -93,12 +93,14 @@ export default async function AdminAttendancePage({
   }
   if (academicTermId) raw.academicTermId = academicTermId;
   const filters = adminAttendanceQuerySchema.parse(raw);
-  const { month, year } = monthYear(
+  const requestedMonth = monthYear(
     new URLSearchParams({
       ...(str(params.month) ? { month: str(params.month)! } : {}),
       ...(str(params.year) ? { year: str(params.year)! } : {}),
     }),
   );
+  const selectedTerm = terms.find((term) => term.id === academicTermId);
+  const { month, year } = clampMonthToTerm(requestedMonth.month, requestedMonth.year, selectedTerm);
   const query = new URLSearchParams({
     ...(first(params.page) ? { page: first(params.page)! } : {}),
     ...(first(params.pageSize) ? { pageSize: first(params.pageSize)! } : {}),
@@ -239,6 +241,8 @@ export default async function AdminAttendancePage({
       month={month}
       year={year}
       monthLabel={monthLongFmt.format(new Date(Date.UTC(year, month - 1, 1)))}
+      canGoPrevious={canShiftMonthWithinTerm(month, year, -1, selectedTerm)}
+      canGoNext={canShiftMonthWithinTerm(month, year, 1, selectedTerm)}
       linkBase={linkBase}
       filters={{
         q: filters.q ?? "",

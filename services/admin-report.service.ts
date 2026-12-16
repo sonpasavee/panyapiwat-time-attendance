@@ -138,9 +138,14 @@ export async function getDailyReport(
   const leaveRange = term
     ? intersectDateRangeWithTerm(dayRange, term)
     : null;
+  const attendanceRange = filter.academicTermId
+    ? term
+      ? intersectDateRangeWithTerm(dayRange, term)
+      : null
+    : dayRange;
 
   const [attendances, leaves] = await Promise.all([
-    ids.length === 0
+    ids.length === 0 || !attendanceRange
       ? []
       : listDailyReportAttendance(ids, workDate, filter.academicTermId),
     ids.length === 0 || !leaveRange
@@ -214,11 +219,16 @@ export async function getMonthlyReportOverview(
   const leaveRange = term
     ? intersectDateRangeWithTerm(range, term)
     : null;
+  const attendanceRange = filter.academicTermId
+    ? term
+      ? intersectDateRangeWithTerm(range, term)
+      : null
+    : range;
 
   const [attendances, leaves] = await Promise.all([
-    ids.length === 0
+    ids.length === 0 || !attendanceRange
       ? []
-      : listMonthlyReportAttendance(ids, range, filter.academicTermId),
+      : listMonthlyReportAttendance(ids, attendanceRange, filter.academicTermId),
     ids.length === 0 || !leaveRange
       ? []
       : listMonthlyReportLeaves(ids, leaveRange),
@@ -315,10 +325,17 @@ export async function getUserMonthlyDetail(
       ? intersectDateRangeWithTerm(range, term)
       : null
     : range;
+  const attendanceRange = academicTermId
+    ? term
+      ? intersectDateRangeWithTerm(range, term)
+      : null
+    : range;
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
 
   const [attendances, leaves] = await Promise.all([
-    listUserMonthlyDetailAttendance(userId, range, academicTermId),
+    attendanceRange
+      ? listUserMonthlyDetailAttendance(userId, attendanceRange, academicTermId)
+      : [],
     leaveRange
       ? listUserMonthlyDetailLeaves(userId, leaveRange)
       : [],

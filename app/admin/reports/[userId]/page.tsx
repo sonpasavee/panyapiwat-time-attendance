@@ -5,7 +5,7 @@ import { requireAdminPage } from "@/lib/page-auth";
 import { formatSpent } from "@/lib/format";
 import { idSchema, monthYear } from "@/validators/api";
 import { getUserMonthlyDetail, listReportTerms } from "@/services/admin-report.service";
-import { defaultAcademicTermId } from "@/services/academic-term.logic";
+import { canShiftMonthWithinTerm, clampMonthToTerm, defaultAcademicTermId } from "@/services/academic-term.logic";
 
 import ExportUserButton, {
   type UserExportRow,
@@ -85,6 +85,7 @@ export default async function AdminUserReportPage({
   } catch {
     notFound();
   }
+  ({ month, year } = clampMonthToTerm(month, year, selectedTermRecord));
 
   const detail = await getUserMonthlyDetail(validId, month, year, termId);
   if (!detail) notFound();
@@ -181,23 +182,23 @@ export default async function AdminUserReportPage({
         </div>
 
         <div className="card flex items-center gap-1 !rounded-full py-1.5 pl-2 pr-3">
-          <Link
+          {canShiftMonthWithinTerm(month, year, -1, selectedTermRecord) ? <Link
             href={monthHref(prev.month, prev.year)}
             aria-label="เดือนก่อนหน้า"
             className="flex h-11 w-11 items-center justify-center rounded-full bg-[#eef3fa] text-[#33425b] no-underline"
           >
             <ChevronLeftIcon />
-          </Link>
+          </Link> : <span aria-disabled="true" className="grid h-11 w-11 place-items-center rounded-full bg-[#eef3fa] text-[#33425b] opacity-40">‹</span>}
           <span className="whitespace-nowrap px-2 text-[15px] font-bold">
             {monthLabel(month, year)}
           </span>
-          <Link
+          {canShiftMonthWithinTerm(month, year, 1, selectedTermRecord) ? <Link
             href={monthHref(next.month, next.year)}
             aria-label="เดือนถัดไป"
             className="flex h-11 w-11 items-center justify-center rounded-full bg-[#eef3fa] text-[#33425b] no-underline"
           >
             <ChevronRightIcon />
-          </Link>
+          </Link> : <span aria-disabled="true" className="grid h-11 w-11 place-items-center rounded-full bg-[#eef3fa] text-[#33425b] opacity-40">›</span>}
         </div>
 
         <ExportUserButton filename={fileName} rows={exportRows} />

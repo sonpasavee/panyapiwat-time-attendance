@@ -12,7 +12,7 @@ import {
 import { monthRange } from "@/lib/time";
 import { monthYear } from "@/validators/api";
 import { getUserProfile, getAcademicTerms } from "@/services/user.service";
-import { defaultAcademicTermId } from "@/services/academic-term.logic";
+import { canShiftMonthWithinTerm, clampMonthToTerm, defaultAcademicTermId } from "@/services/academic-term.logic";
 import {
   getTodayAttendance,
   listMyAttendance,
@@ -62,12 +62,14 @@ export default async function StudentDashboardPage({
     (await cookies()).get("studentAcademicTermId")?.value;
   const terms = await getAcademicTerms();
   const academicTermId = defaultAcademicTermId(terms, requestedTerm);
-  const { month, year } = monthYear(
+  const requestedMonth = monthYear(
     new URLSearchParams({
       ...(first(params.month) ? { month: first(params.month)! } : {}),
       ...(first(params.year) ? { year: first(params.year)! } : {}),
     }),
   );
+  const selectedTerm = terms.find((term) => term.id === academicTermId);
+  const { month, year } = clampMonthToTerm(requestedMonth.month, requestedMonth.year, selectedTerm);
   const now = new Date();
   const todayKey = bangkokDateKey(now);
 
@@ -198,8 +200,12 @@ export default async function StudentDashboardPage({
         <section className="student-calendar card" aria-label={`ปฏิทิน ${monthTitle}`}>
           <div className="student-calendar-header">
             <div className="student-month-arrows">
-              <Link href={monthHref(month - 1, year, academicTermId)} aria-label="เดือนก่อนหน้า">‹</Link>
-              <Link href={monthHref(month + 1, year, academicTermId)} aria-label="เดือนถัดไป">›</Link>
+              {canShiftMonthWithinTerm(month, year, -1, selectedTerm)
+                ? <Link href={monthHref(month - 1, year, academicTermId)} aria-label="เดือนก่อนหน้า">‹</Link>
+                : <span aria-disabled="true" className="student-month-arrow-disabled">‹</span>}
+              {canShiftMonthWithinTerm(month, year, 1, selectedTerm)
+                ? <Link href={monthHref(month + 1, year, academicTermId)} aria-label="เดือนถัดไป">›</Link>
+                : <span aria-disabled="true" className="student-month-arrow-disabled">›</span>}
             </div>
             <h2>{monthTitle}</h2>
             <div className="student-calendar-legend" aria-label="คำอธิบายสถานะ">

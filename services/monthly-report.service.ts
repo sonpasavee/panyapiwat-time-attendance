@@ -1,5 +1,7 @@
 
 import { monthRange } from "@/lib/time";
+import { findAcademicTermDateRange } from "@/repositories/user.repository";
+import { intersectDateRangeWithTerm } from "@/services/academic-term.logic";
 import { summarizeShifts } from "@/services/monthly-report.logic";
 import {
   listAdminMonthlyAttendance,
@@ -12,9 +14,18 @@ export async function getMyMonthlySummary(
   year: number,
   academicTermId?: string,
 ) {
+  const requestedRange = monthRange(year, month);
+  const term = academicTermId
+    ? await findAcademicTermDateRange(academicTermId)
+    : null;
+  const range = academicTermId
+    ? term?.startDate && term.endDate
+      ? intersectDateRangeWithTerm(requestedRange, term)
+      : null
+    : requestedRange;
   const rows = await listMyMonthlyAttendance(
     userId,
-    monthRange(year, month),
+    range ?? { gte: new Date(0), lt: new Date(0) },
     academicTermId,
   );
 
@@ -36,8 +47,17 @@ export async function getAdminMonthlyReport(
     academicTermId?: string;
   },
 ) {
+  const requestedRange = monthRange(year, month);
+  const term = filter.academicTermId
+    ? await findAcademicTermDateRange(filter.academicTermId)
+    : null;
+  const range = filter.academicTermId
+    ? term?.startDate && term.endDate
+      ? intersectDateRangeWithTerm(requestedRange, term)
+      : null
+    : requestedRange;
   const rows = await listAdminMonthlyAttendance(
-    monthRange(year, month),
+    range ?? { gte: new Date(0), lt: new Date(0) },
     filter,
   );
 

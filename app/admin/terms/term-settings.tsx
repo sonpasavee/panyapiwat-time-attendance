@@ -169,6 +169,7 @@ function TermControls({ term }: { term: TermSetting }) {
           />
         </div>
       </div>
+      <p className="terms-muted">ช่วงวันที่นี้ใช้กำหนดวันลงเวลา และจำกัดข้อมูลรายงาน การเงิน และการลาให้อยู่ในเทอม</p>
       <div className={term.isActive ? "terms-setting-footer active" : "terms-setting-footer"}>
         {term.isActive ? (
           <>
