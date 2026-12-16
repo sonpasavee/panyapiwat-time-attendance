@@ -86,10 +86,10 @@ export default async function AdminTermsPage({ searchParams }: { searchParams: P
       /> : null}
     </header>
     <section className="terms-stats" aria-label="สรุปภาคเรียน">
-      <article className="terms-stat"><span>ภาคเรียนทั้งหมด</span><strong>{yearTerms.length}</strong><small>ปีการศึกษา {academicYear ?? "—"}</small></article>
-      <article className="terms-stat"><span>เปิดใช้งานอยู่</span><strong>{activeTermCount}</strong><small>{activeTermCount ? "ภาคเรียนที่เปิดใช้งาน" : "ยังไม่มีเทอมที่เปิดใช้"}</small></article>
-      <article className="terms-stat"><span>นักศึกษาในเทอม 1/{academicYear ?? "—"}</span><strong>{firstSemesterRoster.length}</strong><small>คน</small></article>
-      <article className="terms-stat featured"><span>รอเพิ่มเข้าเทอม 2/{academicYear ?? "—"}</span><strong>{waitingForSecondSemester}</strong><small>เลือกนักศึกษาเพื่อเพิ่มเข้าเทอมปลายทาง</small></article>
+      <article className="terms-stat"><span className="terms-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><div><span>ภาคเรียนทั้งหมด</span><strong>{yearTerms.length}</strong><small>ปีการศึกษา {academicYear ?? "—"}</small></div></article>
+      <article className="terms-stat"><span className="terms-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><span>เปิดใช้งานอยู่</span><strong>{activeTermCount}</strong><small>{activeTermCount ? "ภาคเรียนที่เปิดใช้งาน" : "ยังไม่มีเทอมที่เปิดใช้"}</small></div></article>
+      <article className="terms-stat"><span className="terms-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6M17 11h6"/></svg></span><div><span>นักศึกษาในเทอม 1/{academicYear ?? "—"}</span><strong>{firstSemesterRoster.length}</strong><small>คน</small></div></article>
+      <article className="terms-stat featured"><span className="terms-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 7h14M17 3l4 4-4 4M17 17H3m4-4-4 4 4 4"/></svg></span><div><span>รอเพิ่มเข้าเทอม 2/{academicYear ?? "—"}</span><strong>{waitingForSecondSemester}</strong><small>เลือกนักศึกษาเพื่อเพิ่มเข้าเทอมปลายทาง</small></div></article>
     </section>
     <div className="terms-layout">
       <section className="terms-card terms-roster">

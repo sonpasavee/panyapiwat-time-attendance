@@ -16,6 +16,14 @@ function termLabel(term: Pick<TermSetting, "semester" | "academicYear">) {
   return `เทอม ${term.semester}/${term.academicYear}`;
 }
 
+function formatTermRange(startDate: string, endDate: string) {
+  const format = (value: string) => new Intl.DateTimeFormat("th-TH", {
+    weekday: "long", day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+  }).format(new Date(`${value}T00:00:00.000Z`));
+  const days = Math.floor((Date.parse(`${endDate}T00:00:00.000Z`) - Date.parse(`${startDate}T00:00:00.000Z`)) / 86_400_000);
+  return { label: `${format(startDate)} – ${format(endDate)}`, days };
+}
+
 function TermControls({ term }: { term: TermSetting }) {
   const router = useRouter();
   const [startDate, setStartDate] = useState(term.startDate ?? "");
@@ -34,6 +42,9 @@ function TermControls({ term }: { term: TermSetting }) {
   const [deactivationAcknowledged, setDeactivationAcknowledged] = useState(false);
   const hasUnsavedDates =
     startDate !== savedDates.startDate || endDate !== savedDates.endDate;
+  const dateRange = startDate && endDate && startDate <= endDate
+    ? formatTermRange(startDate, endDate)
+    : null;
 
   async function saveDates() {
     if (isSaving) return false;
@@ -128,7 +139,10 @@ function TermControls({ term }: { term: TermSetting }) {
   return (
     <li className="terms-setting">
       <div className="terms-setting-heading">
-        <strong>{termLabel(term)}</strong>
+        <div className="terms-setting-title">
+          <span>ปีการศึกษา {term.academicYear}</span>
+          <strong>{termLabel(term)}</strong>
+        </div>
         {term.isActive ? (
           <span className="terms-active-badge">กำลังใช้งาน</span>
         ) : (
@@ -142,34 +156,44 @@ function TermControls({ term }: { term: TermSetting }) {
             id={`term-start-${term.id}`}
             type="date"
             value={startDate}
-            onChange={(event) => setStartDate(event.target.value)}
-            onBlur={(event) => {
-              if (!(event.relatedTarget instanceof HTMLElement &&
-                (event.relatedTarget.closest(".terms-enable-toggle") ||
-                  event.relatedTarget.closest(".terms-setting-actions")))) {
-                void saveDates();
-              }
+            onChange={(event) => {
+              setStartDate(event.target.value);
+              setError("");
+              setMessage("");
             }}
           />
         </div>
+        <span className="terms-date-arrow" aria-hidden="true">→</span>
         <div>
           <label htmlFor={`term-end-${term.id}`}>วันสิ้นสุดเทอม</label>
           <input
             id={`term-end-${term.id}`}
             type="date"
             value={endDate}
-            onChange={(event) => setEndDate(event.target.value)}
-            onBlur={(event) => {
-              if (!(event.relatedTarget instanceof HTMLElement &&
-                (event.relatedTarget.closest(".terms-enable-toggle") ||
-                  event.relatedTarget.closest(".terms-setting-actions")))) {
-                void saveDates();
-              }
+            onChange={(event) => {
+              setEndDate(event.target.value);
+              setError("");
+              setMessage("");
             }}
           />
         </div>
       </div>
-      <p className="terms-muted">ช่วงวันที่นี้ใช้กำหนดวันลงเวลา และจำกัดข้อมูลรายงาน การเงิน และการลาให้อยู่ในเทอม</p>
+      {dateRange ? (
+        <div className="terms-date-range" aria-live="polite">
+          <strong>{dateRange.label}</strong><span>{dateRange.days} วัน</span>
+        </div>
+      ) : null}
+      <p className="terms-muted">ช่วงนี้ใช้กำหนดวันลงเวลาและกรองรายงาน การเงิน และการลา</p>
+      {hasUnsavedDates ? (
+        <div className="terms-date-save-row">
+          <span><i aria-hidden="true">ⓘ</i> ยังไม่ได้บันทึกวันที่</span>
+          <button type="button" className="terms-save-dates-button"
+            disabled={isSaving || isActivating || isDeactivating}
+            onClick={() => void saveDates()}>
+            {isSaving ? "กำลังบันทึกวันที่..." : "บันทึกวันที่"}
+          </button>
+        </div>
+      ) : null}
       <div className={term.isActive ? "terms-setting-footer active" : "terms-setting-footer"}>
         {term.isActive ? (
           <>
@@ -191,6 +215,7 @@ function TermControls({ term }: { term: TermSetting }) {
             </button>
           </>
         ) : startDate && endDate ? (
+          <div className="terms-inactive-actions">
           <button
             type="button"
             className="terms-activate-button"
@@ -202,6 +227,8 @@ function TermControls({ term }: { term: TermSetting }) {
           >
             {isActivating ? "กำลังเปิดใช้เทอม..." : "เปิดใช้เทอมนี้"}
           </button>
+          {hasUnsavedDates ? <p>บันทึกวันที่ก่อน จึงจะเปิดใช้เทอมได้</p> : null}
+          </div>
         ) : (
           <div className="terms-inactive-actions">
             <p>กำหนดวันเริ่มและวันสิ้นสุดก่อนเปิดใช้</p>

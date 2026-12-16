@@ -22,6 +22,7 @@ import {
 
 export type ReportUserFilter = {
   academicTermId: string;
+  includeInactive?: boolean;
   shopCode?: string;
   gradeLevel?: number;
   section?: string;
@@ -45,6 +46,8 @@ export type DailyRow = {
     studentId: string | null;
     employeeCode: string | null;
     shopCode: string | null;
+    yearLevel: number | null;
+    section: string | null;
   };
   checkInAt: Date | null;
   checkOutAt: Date | null;
@@ -76,7 +79,7 @@ function availablePhotoUrl(url: string | null, uploadedAt: Date | null) {
 async function userWhere(filter: ReportUserFilter) {
   return {
     role: "STUDENT" as const,
-    isActive: true,
+    ...(!filter.includeInactive ? { isActive: true } : {}),
     enrollments: { some: {
       academicTermId: filter.academicTermId,
       ...(filter.shopCode ? { branch: { name: filter.shopCode } } : {}),

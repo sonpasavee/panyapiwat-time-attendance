@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, useTransition, type FormEvent } from "react";
 import { proposedPromotionYearLevel } from "@/services/academic-term.logic";
 
 export type TransferStudent = {
@@ -35,6 +35,7 @@ export default function EnrollmentTransferForm({
   sourceTerms, targetTerms, students, alreadyEnrolledUserIds,
 }: Props) {
   const router = useRouter();
+  const [isTermPending, startTermTransition] = useTransition();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("ทั้งหมด");
@@ -97,12 +98,12 @@ export default function EnrollmentTransferForm({
     });
   }
   function changeSourceTerm(id: string) {
-    router.push(
+    startTermTransition(() => router.push(
       `/admin/terms?targetTermId=${encodeURIComponent(targetTermId)}&sourceTermId=${encodeURIComponent(id)}`,
-    );
+    ));
   }
   function changeTargetTerm(id: string) {
-    router.push(`/admin/terms?targetTermId=${encodeURIComponent(id)}`);
+    startTermTransition(() => router.push(`/admin/terms?targetTermId=${encodeURIComponent(id)}`));
   }
   async function submitTransfer() {
     if (selectedIds.size === 0 || isSubmitting || !targetTermId || !sourceTermId) return;
@@ -173,17 +174,23 @@ export default function EnrollmentTransferForm({
 
   return <>
     <div className="terms-roster-head">
-      <h2>จัดรายชื่อนักศึกษาเข้าเทอมใหม่</h2>
-      <p>
-        {isAnnualPromotion
-          ? "เลื่อนชั้นเมื่อขึ้นปีการศึกษาใหม่: ระบบเสนอปีถัดไปให้ปี 1–2 และไม่นำปี 3 ไปเทอมใหม่ นักศึกษาเข้าใหม่ปี 1 ให้นำเข้ารายชื่อแยก"
-          : "เลือกนักศึกษาจากเทอมก่อน แล้วเพิ่มเข้ามายังเทอมปลายทางได้ในครั้งเดียว"}
-      </p>
+      <div className="terms-roster-heading">
+        <div>
+          <h2>จัดรายชื่อนักศึกษาเข้าเทอมใหม่</h2>
+          <p>
+            {isAnnualPromotion
+              ? "เลื่อนชั้นเมื่อขึ้นปีการศึกษาใหม่: ระบบเสนอปีถัดไปให้ปี 1–2 และไม่นำปี 3 ไปเทอมใหม่ นักศึกษาเข้าใหม่ปี 1 ให้นำเข้ารายชื่อแยก"
+              : "เลือกนักศึกษาจากเทอมก่อน แล้วเพิ่มเข้ามายังเทอมปลายทางได้ในครั้งเดียว"}
+          </p>
+        </div>
+        {isTermPending ? <span className="terms-picker-loading" role="status" aria-live="polite"><i aria-hidden="true" />กำลังโหลดข้อมูล...</span> : null}
+      </div>
+      <div className="terms-term-picker-wrap" aria-busy={isTermPending}>
       <div className="terms-term-pickers">
         <div>
           <label className="terms-picker-label" htmlFor="source-term-picker">จากเทอม</label>
-          <select id="source-term-picker" className="terms-term-select" value={sourceTermId}
-            onChange={event => changeSourceTerm(event.target.value)} disabled={sourceTerms.length === 0}>
+          <select id="source-term-picker" className="terms-term-select" key={sourceTermId} defaultValue={sourceTermId}
+            onChange={event => changeSourceTerm(event.target.value)} disabled={sourceTerms.length === 0 || isTermPending}>
             {sourceTerms.length === 0 ? <option value="">ไม่มีเทอมก่อนหน้า</option> : null}
             {sourceTerms.map(term => <option key={term.id} value={term.id}>{term.label}</option>)}
           </select>
@@ -191,11 +198,12 @@ export default function EnrollmentTransferForm({
         <span className="terms-arrow" aria-hidden="true">↔</span>
         <div>
           <label className="terms-picker-label" htmlFor="target-term-picker">ไปยังเทอม</label>
-          <select id="target-term-picker" className="terms-term-select" value={targetTermId}
-            onChange={event => changeTargetTerm(event.target.value)}>
+          <select id="target-term-picker" className="terms-term-select" key={targetTermId} defaultValue={targetTermId}
+            onChange={event => changeTargetTerm(event.target.value)} disabled={isTermPending}>
             {targetTerms.map(term => <option key={term.id} value={term.id}>{term.label}</option>)}
           </select>
         </div>
+      </div>
       </div>
     </div>
     <form onSubmit={handleSubmit} className="terms-transfer-form">

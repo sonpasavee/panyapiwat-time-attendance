@@ -185,6 +185,33 @@
 @media(max-width:520px){.terms-action-modal,.terms-action-modal.terms-create-modal{width:calc(100vw - 28px);max-height:calc(100vh - 28px);padding:21px 18px 18px;border-radius:17px}.terms-action-heading{grid-template-columns:40px minmax(0,1fr);gap:11px}.terms-action-icon{width:40px;height:40px}.terms-action-heading h2{font-size:16px}.terms-create-fields{gap:12px 9px}.terms-create-fields>label,.terms-create-fields legend{font-size:11px}.terms-create-fields input,.terms-create-fields select{height:40px;font-size:12px}.terms-create-semester{height:40px}.terms-action-buttons{gap:7px}.terms-action-buttons button{padding:0 12px;font-size:11px}}
 
 .terms-existing .terms-setting-footer{display:block;margin-top:13px;padding-top:11px;border-top:1px solid #edf1f7}
+.terms-existing .terms-date-save-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;color:#8a5a00;font-size:11px}
+.terms-existing .terms-setting-heading{align-items:center}
+.terms-existing .terms-setting-title{display:grid;gap:2px}
+.terms-existing .terms-setting-title>span{color:#5b6b82;font-size:13px;font-weight:500}
+.terms-existing .terms-setting-title>strong{font-size:26px}
+.terms-existing .terms-date-fields{grid-template-columns:minmax(0,1fr) 38px minmax(0,1fr);align-items:end;gap:12px}
+.terms-existing .terms-date-arrow{align-self:center;margin-top:21px;color:#7c8aa5;font-size:25px;text-align:center}
+.terms-existing .terms-date-fields input{height:56px;min-height:56px;padding:0 15px;border:2px solid #d7deeb;border-radius:14px;font-size:16px}
+.terms-existing .terms-date-fields>div{min-width:0}
+.terms-existing .terms-date-fields input{box-sizing:border-box;min-width:0}
+.terms-existing .terms-date-range{display:flex;min-height:52px;align-items:center;justify-content:space-between;gap:12px;margin-top:17px;padding:0 15px;border:1px solid #d7e2ff;border-radius:14px;background:#f4f7ff}
+.terms-existing .terms-date-range strong{color:#2549a8;font-size:14px;font-weight:700}
+.terms-existing .terms-date-range span{flex:none;color:#4d5a70;font-size:13px}
+.terms-existing .terms-setting>.terms-muted{margin-top:16px;font-size:13px}
+.terms-existing .terms-date-save-row{min-height:46px;margin-top:19px;color:#7a4a00;font-size:13px}
+.terms-existing .terms-date-save-row>span{display:flex;min-height:38px;align-items:center;gap:9px;padding:0 13px;border-radius:12px;background:#fff3d9;font-weight:600}
+.terms-existing .terms-date-save-row i{font-style:normal;font-size:16px}
+.terms-existing .terms-save-dates-button{min-width:145px;min-height:52px;border-radius:13px;background:#3159dc;font-size:15px}
+.terms-existing .terms-setting-footer{margin-top:17px;padding-top:17px}
+.terms-existing .terms-activate-button{min-height:60px;border:2px dashed #c3cde0;border-radius:15px;background:#f5f7fb;color:#75819c;font-size:15px}
+.terms-existing .terms-activate-button:disabled{border-color:#c3cde0;background:#f5f7fb;color:#75819c;opacity:1}
+.terms-existing .terms-activate-button:not(:disabled){border:0;background:#3159dc;color:#fff;cursor:pointer}
+.terms-existing .terms-activate-button:not(:disabled):hover{background:#2549c7}
+.terms-existing .terms-inactive-actions p{margin:14px 0 0;color:#5b6b82;font-size:13px;text-align:center}
+.terms-existing .terms-inactive-actions{display:flex;flex-direction:column-reverse}
+.terms-existing .terms-save-dates-button{min-height:38px;padding:0 13px;border:0;border-radius:9px;background:#1d63d8;color:#fff;font:inherit;font-size:11px;font-weight:600;cursor:pointer}
+.terms-existing .terms-save-dates-button:disabled{opacity:.6;cursor:wait}
 .terms-existing .terms-setting-footer.active{display:flex;min-height:44px;align-items:center;justify-content:space-between;gap:10px}
 .terms-currently-active{display:inline-flex;align-items:center;gap:7px;color:#0f1f3a;font-size:11px;font-weight:600}
 .terms-currently-active i{width:7px;height:7px;border-radius:50%;background:#16a34a}
@@ -196,3 +223,76 @@
 .terms-deactivate-button:not(:disabled):hover{background:#fff0ef}
 .terms-deactivate-button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:560px){.terms-existing .terms-setting-footer.active{align-items:flex-start}.terms-deactivate-button{padding:0 5px;font-size:10px}}
+@media(max-width:560px){.terms-existing .terms-date-fields{grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);gap:6px}.terms-existing .terms-date-arrow{font-size:20px}.terms-existing .terms-date-fields input{height:48px;min-height:48px;padding:0 7px;font-size:12px}.terms-existing .terms-setting-title>strong{font-size:22px}.terms-existing .terms-date-range{padding:8px 10px}.terms-existing .terms-date-range strong,.terms-existing .terms-date-range span{font-size:11px}.terms-existing .terms-date-save-row{align-items:stretch}.terms-existing .terms-date-save-row>span{padding:0 8px;font-size:10px}.terms-existing .terms-save-dates-button{min-width:110px;min-height:48px;padding:0 10px;font-size:12px}}
+.terms-existing .terms-save-dates-button{min-height:52px;padding:0 18px;border-radius:13px;background:#3159dc;font-size:15px}
+.terms-year-control{display:flex;align-items:center;gap:10px}
+.terms-year-label select:disabled{cursor:wait;opacity:.75}
+.terms-year-loading{display:inline-flex;min-height:32px;align-items:center;gap:7px;padding:0 10px;border-radius:9px;background:#eaf1ff;color:#1750b8;font-size:12px;font-weight:600;white-space:nowrap}
+.terms-year-loading i{width:13px;height:13px;border:2px solid #aac5f6;border-top-color:#1d63d8;border-radius:50%;animation:terms-year-spin .7s linear infinite}
+@keyframes terms-year-spin{to{transform:rotate(360deg)}}
+
+/* Shared admin page sizing: finance and dashboard */
+.terms-page{width:100%;max-width:1440px;display:grid;gap:24px;padding:0 0 32px}
+.terms-header{align-items:flex-start;gap:16px;margin:0;flex-wrap:wrap}
+.terms-header h1{font-size:28px;line-height:1.3;font-weight:700}
+.terms-header p{margin-top:2px;font-size:15px}
+.terms-year-label{min-height:44px;gap:10px;padding:0 14px;border-radius:12px;font-size:14px}
+.terms-year-label select{height:44px;min-height:44px;font-size:14px}
+.terms-year-chevron{right:18px}
+.terms-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0}
+.terms-stat{box-sizing:border-box;min-width:0;min-height:112px;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;padding:20px 22px;border-radius:18px;box-shadow:0 1px 2px rgba(15,31,58,.04)}
+.terms-stat-icon{display:flex;width:52px;height:52px;flex:none;align-items:center;justify-content:center;border-radius:14px;background:#eaf1ff;color:#1750b8}
+.terms-stat-icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.terms-stat:nth-child(2) .terms-stat-icon{background:#e8f7ee;color:#199453}
+.terms-stat:nth-child(3) .terms-stat-icon{background:#e8f0ff;color:#3478e5}
+.terms-stat.featured .terms-stat-icon{background:rgba(255,255,255,.18);color:#fff}
+.terms-stat>div{min-width:0}
+.terms-stat>div>span{display:block;color:#5b6b82;font-size:13px;font-weight:500;line-height:1.35}
+.terms-stat>div>strong{display:block;margin:2px 0 0;color:#0f1f3a;font-size:24px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.terms-stat>div>small{display:block;margin-top:2px;color:#5b6b82;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.terms-stat.featured>div>span,.terms-stat.featured>div>strong,.terms-stat.featured>div>small{color:#fff}
+.terms-layout{grid-template-columns:minmax(0,2fr) minmax(285px,1fr);gap:16px}
+.terms-card{border-radius:18px;box-shadow:0 1px 2px rgba(15,31,58,.04)}
+.terms-roster-head{padding:22px 24px 16px}
+.terms-roster-head h2,.terms-create h2,.terms-existing h2{font-size:16px;font-weight:700;line-height:1.4}
+.terms-roster-head>p{margin:4px 0 16px;font-size:13px}
+.terms-existing.terms-card{gap:16px}
+.terms-existing-heading h2{font-size:16px}
+.terms-existing-heading .terms-muted{font-size:13px}
+.terms-existing .terms-setting{padding:20px 22px;border-radius:18px}
+.terms-existing .terms-setting-heading{margin-bottom:16px}
+.terms-existing .terms-setting-title>span{font-size:14px}
+.terms-existing .terms-setting-title>strong{font-size:24px}
+.terms-existing .terms-date-fields{grid-template-columns:minmax(0,1fr) 38px minmax(0,1fr);gap:12px}
+.terms-existing .terms-date-fields label{font-size:13px}
+.terms-existing .terms-date-fields input{box-sizing:border-box;width:100%;min-width:0;height:52px;min-height:52px;padding:0 12px;border-radius:12px;font-size:15px}
+.terms-existing .terms-date-arrow{margin-top:22px}
+.terms-existing .terms-date-range{min-width:0}
+.terms-existing .terms-date-range strong{min-width:0;font-size:13px;line-height:1.4}
+.terms-existing .terms-setting>.terms-muted{font-size:13px;line-height:1.45}
+.terms-existing .terms-save-dates-button,.terms-existing .terms-activate-button,.terms-existing .terms-deactivate-button{min-height:44px;border-radius:12px;font-size:14px}
+.terms-existing .terms-save-dates-button{padding:0 16px}
+.terms-existing .terms-activate-button{min-height:52px}
+.terms-existing .terms-inactive-actions p{font-size:13px}
+.terms-roster .terms-toolbar,.terms-roster .terms-filter,.terms-roster .terms-search{font-size:13px}
+.terms-roster .terms-search{min-height:44px}
+.terms-roster .terms-filter{min-height:40px;padding:0 12px;border-radius:10px}
+.terms-roster .terms-table{font-size:13px}
+.terms-roster .terms-table th,.terms-roster .terms-table td{padding:10px 12px}
+.terms-primary,.terms-secondary,.terms-roster .terms-selection-line button{min-height:44px;border-radius:10px;font-size:13px}
+.terms-create{padding:22px 24px}
+.terms-create-fields input,.terms-create-fields select,.terms-create-semester{height:44px;min-height:44px}
+
+@media(max-width:1100px){.terms-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:800px){.terms-layout{grid-template-columns:1fr}.terms-sidebar{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){.terms-page{gap:16px;padding-bottom:24px}.terms-header h1{font-size:24px}.terms-header p{font-size:13px}.terms-year-label,.terms-year-label select{min-height:44px;font-size:13px}.terms-stats{gap:12px}.terms-stat{min-height:88px;padding:14px;gap:10px}.terms-stat-icon{width:44px;height:44px}.terms-stat>div>span{font-size:12px}.terms-stat>div>strong{font-size:22px}.terms-stat>div>small{font-size:11px}.terms-roster-head{padding:18px 16px 14px}.terms-existing .terms-setting{padding:16px}.terms-existing .terms-date-fields{grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);gap:6px}.terms-existing .terms-date-fields input{height:48px;min-height:48px;padding:0 7px;font-size:12px}.terms-existing .terms-date-arrow{font-size:20px}.terms-existing .terms-setting-title>strong{font-size:20px}.terms-existing .terms-date-range{gap:8px;padding:8px 10px}.terms-existing .terms-date-range strong,.terms-existing .terms-date-range span{font-size:11px}.terms-existing .terms-date-save-row{align-items:stretch}.terms-existing .terms-date-save-row>span{font-size:11px}.terms-existing .terms-save-dates-button{min-width:100px;font-size:12px}.terms-create{padding:16px}}
+@media(max-width:480px){.terms-stats{grid-template-columns:1fr}.terms-stat{min-height:78px}.terms-sidebar{grid-template-columns:1fr}.terms-header{align-items:flex-start}.terms-existing .terms-date-range strong{font-size:10px}}
+@media(max-width:640px){.terms-year-control{flex-wrap:wrap;gap:8px}.terms-year-loading{min-height:28px;font-size:11px}}
+.terms-term-picker-wrap{min-width:0}
+.terms-term-select:disabled{cursor:wait;opacity:.72}
+.terms-picker-loading{display:inline-flex;min-height:28px;align-items:center;gap:7px;margin-top:8px;padding:0 9px;border-radius:8px;background:#eaf1ff;color:#1750b8;font-size:11px;font-weight:600}
+.terms-picker-loading i{width:12px;height:12px;border:2px solid #aac5f6;border-top-color:#1d63d8;border-radius:50%;animation:terms-year-spin .7s linear infinite}
+.terms-roster-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.terms-roster-heading>div{min-width:0}
+.terms-roster-heading .terms-picker-loading{flex:none;margin-top:0}
+@media(max-width:640px){.terms-roster-heading{gap:8px}.terms-roster-heading .terms-picker-loading{min-height:26px;padding:0 7px;font-size:10px}}

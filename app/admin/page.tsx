@@ -6,18 +6,16 @@ import {
   formatThaiHeader,
   formatTime,
 } from "@/lib/format";
-import { monthYear } from "@/validators/api";
-import { getAcademicTerms, listShopCodes, listClassGroupFilters, listUsers } from "@/services/user.service";
-import { buildUserFilter } from "@/services/user.service";
+import { getAcademicTerms, listShopCodes, listClassGroupFilters } from "@/services/user.service";
 import {
   buildAdminAttendanceFilter,
   listAdminAttendance,
 } from "@/services/attendance.service";
-import { buildAdminLeaveFilter, listAdminLeaves } from "@/services/leave.service";
 import {
   buildAdminMoneyFilter,
   sumAdminMoneyEntries,
 } from "@/services/money-tracker.service";
+import { getMonthlyReportOverview, type MonthlyRow } from "@/services/admin-report.service";
 import { amountToCents } from "@/services/money-tracker.logic";
 import { defaultAcademicTermId } from "@/services/academic-term.logic";
 
@@ -39,14 +37,6 @@ function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-type RowStatus = "done" | "working" | "leave-sick" | "leave-personal" | "leave-holiday" | "not-in";
-
-const LEAVE_PILL: Record<string, { label: string; type: "SICK" | "PERSONAL" | "HOLIDAY" }> = {
-  "leave-sick": { label: "ลาป่วย", type: "SICK" },
-  "leave-personal": { label: "ลากิจ", type: "PERSONAL" },
-  "leave-holiday": { label: "วันหยุด", type: "HOLIDAY" },
-};
-
 const TONES = ["blue", "green", "yellow", "pink", "lavender"] as const;
 
 function toneOf(id: string) {
@@ -55,14 +45,34 @@ function toneOf(id: string) {
   return TONES[hash % TONES.length];
 }
 
-const dayNumFmt = new Intl.DateTimeFormat("th-TH", {
+const monthDateFmt = new Intl.DateTimeFormat("th-TH", {
   timeZone: "Asia/Bangkok",
   day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+const termMonthFmt = new Intl.DateTimeFormat("th-TH", {
+  timeZone: "Asia/Bangkok",
+  month: "short",
+  year: "2-digit",
 });
 
-function fmtHours(minutes: number | null | undefined) {
-  if (minutes == null) return null;
-  return `${Math.floor(minutes / 60)} ชม. ${minutes % 60} น.`;
+function dateLabel(key: string) {
+  return monthDateFmt.format(new Date(`${key}T00:00:00.000Z`));
+}
+
+function termMonths(startKey?: string, endKey?: string) {
+  if (!startKey || !endKey || startKey > endKey) return [];
+  const cursor = new Date(`${startKey.slice(0, 7)}-01T00:00:00.000Z`);
+  const last = new Date(`${endKey.slice(0, 7)}-01T00:00:00.000Z`);
+  const months: Array<{ month: number; year: number; key: string; label: string }> = [];
+  while (cursor <= last) {
+    const month = cursor.getUTCMonth() + 1;
+    const year = cursor.getUTCFullYear();
+    months.push({ month, year, key: `${year}-${String(month).padStart(2, "0")}`, label: termMonthFmt.format(cursor) });
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+  }
+  return months;
 }
 
 export default async function AdminOverviewPage({
@@ -75,255 +85,210 @@ export default async function AdminOverviewPage({
   const terms = await getAcademicTerms();
   const requestedTerm = first(params.academicTermId)?.trim();
   const academicTermId = defaultAcademicTermId(terms, requestedTerm);
+  const selectedTerm = terms.find((term) => term.id === academicTermId);
   const shopCode = first(params.shopCode)?.trim() || "";
   const gradeRaw = first(params.gradeLevel)?.trim();
   const gradeLevel = gradeRaw && /^\d+$/.test(gradeRaw) ? Number(gradeRaw) : undefined;
   const section = first(params.section)?.trim() || "";
   const status = first(params.status)?.trim() || "all";
 
-  const todayKey = bangkokDateKey();
-  const todayDate = new Date(`${todayKey}T00:00:00.000Z`);
-  const recentStart = new Date(todayDate);
-  recentStart.setUTCDate(recentStart.getUTCDate() - 13);
-  const tomorrow = new Date(todayDate);
-  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-  const { month: curMonth, year: curYear } = monthYear(new URLSearchParams());
-  const rosterWhere = await buildUserFilter({ role: "STUDENT" });
+  const termStartKey = selectedTerm?.startDate?.toISOString().slice(0, 10);
+  const termEndKey = selectedTerm?.endDate?.toISOString().slice(0, 10);
+  const months = termMonths(termStartKey, termEndKey);
+  const termRange = termStartKey && termEndKey
+    ? {
+        gte: new Date(termStartKey + "T00:00:00.000Z"),
+        lt: new Date(new Date(termEndKey + "T00:00:00.000Z").getTime() + 86_400_000),
+      }
+    : undefined;
+  const reportFilter = academicTermId
+    ? { academicTermId, includeInactive: true, shopCode: shopCode || undefined, gradeLevel, section: section || undefined }
+    : null;
 
-  const [students, todayAtt, todayLeaves, monthMoneyTotals, recentAttendance] =
-    await Promise.all([
-      listUsers({ ...rosterWhere, isActive: true, ...(academicTermId ? { enrollments: { some: { academicTermId } } } : {}) }, 0, 500, academicTermId),
-      listAdminAttendance(
-        await buildAdminAttendanceFilter({
-          date: todayKey,
-          shopCode,
-          gradeLevel,
-          section,
-          academicTermId,
-        }),
-        0,
-        1000,
-        "asc",
+  const [monthlyReports, termMoneyTotals, latestAttendance, shops, classGroupOptions] = await Promise.all([
+    reportFilter
+      ? Promise.all(months.map(({ month, year }) => getMonthlyReportOverview(month, year, reportFilter)))
+      : Promise.resolve([]),
+    Promise.all(months.map(async ({ month, year }) => sumAdminMoneyEntries(
+      await buildAdminMoneyFilter(month, year, {
         academicTermId,
-      ),
-      listAdminLeaves(
-        {
-          ...await buildAdminLeaveFilter({
-            shopCode,
-            gradeLevel,
-            section,
-            academicTermId,
-          }),
-          startDate: { lte: todayDate },
-          endDate: { gte: todayDate },
-        },
-        0,
-        500,
+        shopCode: shopCode || undefined,
+        gradeLevel,
+        section: section || undefined,
+      }),
+    ))).then((rows) => rows.flat()),
+    listAdminAttendance(
+      await buildAdminAttendanceFilter({
+        ...(termRange ? { monthRange: termRange } : {}),
+        shopCode,
+        gradeLevel,
+        section,
         academicTermId,
-      ),
-      sumAdminMoneyEntries(
-        await buildAdminMoneyFilter(curMonth, curYear, { academicTermId }),
-      ),
-      listAdminAttendance(
-        await buildAdminAttendanceFilter({
-          monthRange: { gte: recentStart, lt: tomorrow },
-          shopCode,
-          gradeLevel,
-          section,
-          academicTermId,
-        }),
-        0,
-        5000,
-        "asc",
-        academicTermId,
-      ),
-    ]);
-
-  const [shops, classGroupOptions] = await Promise.all([listShopCodes(academicTermId), listClassGroupFilters(academicTermId)]);
+      }),
+      0,
+      5,
+      "desc",
+      academicTermId,
+    ),
+    listShopCodes(academicTermId),
+    listClassGroupFilters(academicTermId),
+  ]);
   const shopOptions = shops.map((row) => row);
 
-  const attByUser = new Map(todayAtt.items.map((a) => [a.userId, a]));
-  const leaveByUser = new Map(todayLeaves.items.map((l) => [l.userId, l]));
+  const studentSummaries = new Map<string, MonthlyRow>();
+  for (const report of monthlyReports) {
+    for (const row of report.rows) {
+      const previous = studentSummaries.get(row.user.id);
+      if (previous) {
+        previous.attendanceDays += row.attendanceDays;
+        previous.completeDays += row.completeDays;
+        previous.leaveDays += row.leaveDays;
+        previous.totalMinutes += row.totalMinutes;
+      } else {
+        studentSummaries.set(row.user.id, { ...row });
+      }
+    }
+  }
+  const termStudents = [...studentSummaries.values()];
+  const studentsWithAttendance = termStudents.filter((student) => student.attendanceDays > 0);
+  const studentsWithoutAttendance = termStudents.filter((student) => student.attendanceDays === 0);
+  const totalAttendanceDays = termStudents.reduce((sum, student) => sum + student.attendanceDays, 0);
+  const totalCompleteDays = termStudents.reduce((sum, student) => sum + student.completeDays, 0);
+  const totalLeaveDays = termStudents.reduce((sum, student) => sum + student.leaveDays, 0);
+  const totalMinutes = termStudents.reduce((sum, student) => sum + student.totalMinutes, 0);
+  const totalHours = (totalMinutes / 60).toLocaleString("th-TH", { maximumFractionDigits: 1 });
+  const attendanceRate = termStudents.length
+    ? `${((studentsWithAttendance.length / termStudents.length) * 100).toFixed(1)}%`
+    : "0.0%";
+  const monthlyAttendanceCounts = months.map((month, index) => ({
+    ...month,
+    attendanceDays: monthlyReports[index]?.rows.reduce((sum, row) => sum + row.attendanceDays, 0) ?? 0,
+  }));
 
-  type Row = {
-    id: string;
-    name: string;
-    studentId: string;
-    shop: string;
-    grade: string;
-    checkIn: string;
-    checkOut: string;
-    hours: string | null;
-    working: boolean;
-    status: RowStatus;
-  };
-
-  const inScope = students.items.filter(
-    (u) => (!shopCode || u.shopCode === shopCode) && (!gradeLevel || u.yearLevel === gradeLevel) && (!section || u.section === section),
-  );
-
-  const allRows: Row[] = inScope.map((u) => {
-    const att = attByUser.get(u.id);
-    const leave = leaveByUser.get(u.id);
-    let s: RowStatus = "not-in";
-    if (att?.checkOutAt) s = "done";
-    else if (att) s = "working";
-    else if (leave?.type === "SICK") s = "leave-sick";
-    else if (leave?.type === "PERSONAL") s = "leave-personal";
-    else if (leave) s = "leave-holiday";
-    const hours = att?.workMinutes != null ? fmtHours(att.workMinutes) : null;
-    return {
-      id: u.id,
-      name: `${u.firstName} ${u.lastName}`,
-      studentId: u.studentId ?? "–",
-      shop: u.shopCode ?? "–",
-      grade: u.yearLevel ? String(u.yearLevel) : "–",
-      checkIn: att ? formatTime(att.checkInAt) : "–",
-      checkOut: att?.checkOutAt ? formatTime(att.checkOutAt) : "–",
-      hours,
-      working: !!att && !att.checkOutAt,
-      status: s,
-    };
-  });
-
-  const checkedIn = allRows.filter((r) => r.status === "done" || r.status === "working").length;
-  const workingCount = allRows.filter((r) => r.status === "working").length;
-  const checkedOutCount = allRows.filter((r) => r.status === "done").length;
-  const onLeave = allRows.filter((r) => r.status.startsWith("leave")).length;
-  const notIn = allRows.length - checkedIn - onLeave;
-  const pct1 = (n: number) =>
-    allRows.length === 0 ? "0.0%" : `${((n / allRows.length) * 100).toFixed(1)}%`;
-
-  const matchStatus = (r: Row) => {
-    if (status === "in") return r.status === "done" || r.status === "working";
-    if (status === "not") return r.status === "not-in";
-    if (status === "leave") return r.status.startsWith("leave");
-    return true;
-  };
-  const filtered = allRows.filter(matchStatus);
-  // การเงินเดือนนี้
   let inCents = 0;
   let outCents = 0;
-  for (const e of monthMoneyTotals) {
-    const c = amountToCents(String(e.amount));
-    if (e.direction === "IN") inCents += c;
-    else outCents += c;
+  for (const entry of termMoneyTotals) {
+    const cents = amountToCents(String(entry.amount));
+    if (entry.direction === "IN") inCents += cents;
+    else outCents += cents;
   }
   const spentCents = inCents - outCents;
   const spentPct = inCents === 0 ? 0 : Math.max(0, Math.round((spentCents / inCents) * 100));
-  const linkBase: Record<string, string> = {
+  const currency = (cents: number) => `฿${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const formatHours = (minutes: number) => `${Math.floor(minutes / 60).toLocaleString("th-TH")} ชม. ${minutes % 60} น.`;
+  const maxMonthlyAttendanceDays = Math.max(...monthlyAttendanceCounts.map((month) => month.attendanceDays), 1);
+  const visibleStudentsWithoutAttendance = status === "not"
+    ? studentsWithoutAttendance
+    : studentsWithoutAttendance.slice(0, 6);
+  const termLabel = selectedTerm
+    ? `ภาค ${selectedTerm.semester}/${selectedTerm.academicYear}`
+    : "ทุกเทอม";
+  const termRangeLabel = selectedTerm?.startDate && selectedTerm.endDate
+    ? `${dateLabel(termStartKey!)} – ${dateLabel(termEndKey!)}`
+    : "ยังไม่ได้กำหนดช่วงวันที่เทอม";
+  const periodSubtitle = termStartKey && termEndKey
+    ? `สรุปข้อมูลตลอดช่วงเทอม · ${termRangeLabel}`
+    : "ไม่สามารถสรุปข้อมูลได้ เนื่องจากยังไม่ได้กำหนดช่วงวันที่เทอม";
+  const latestAttendanceRecords = latestAttendance.items;
+  const hasTermRange = Boolean(termRange);
+  const financeHref = `/admin/finance?${new URLSearchParams({
     ...(academicTermId ? { academicTermId } : {}),
     ...(shopCode ? { shopCode } : {}),
     ...(gradeLevel ? { gradeLevel: String(gradeLevel) } : {}),
     ...(section ? { section } : {}),
-  };
-
-  const pillHref = (value: string) =>
-    `/admin?${new URLSearchParams(value === "all" ? linkBase : { ...linkBase, status: value }).toString()}`;
-
-  const dailyAttendanceCounts = Array.from({ length: 14 }, (_, index) => {
-    const day = new Date(recentStart);
-    day.setUTCDate(recentStart.getUTCDate() + index);
-    const key = day.toISOString().slice(0, 10);
-    const people = new Set(
-      recentAttendance.items
-        .filter((record) => bangkokDateKey(record.workDate) === key)
-        .map((record) => record.userId),
-    );
-    return { key, day: dayNumFmt.format(day), count: people.size, today: key === todayKey };
-  });
-  const recentCheckins = [...todayAtt.items]
-    .sort((a, b) => b.checkInAt.getTime() - a.checkInAt.getTime())
-    .slice(0, 5);
-  const notCheckedInRows = allRows.filter((row) => row.status === "not-in");
-  const visibleNotCheckedInRows = status === "not" ? notCheckedInRows : notCheckedInRows.slice(0, 6);
-
-  const currency = (cents: number) => `฿${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const maxDailyCount = Math.max(...dailyAttendanceCounts.map((day) => day.count), 1);
+  })}`;
+  const attendanceHref = `/admin/attendance?${new URLSearchParams({
+    ...(academicTermId ? { academicTermId } : {}),
+    ...(shopCode ? { shopCode } : {}),
+  })}`;
 
   return (
     <main className="ov-dashboard">
       <header className="ov-head">
         <div>
           <h1>แดชบอร์ดผู้ดูแล</h1>
-          <p>ภาพรวมการฝึกงานภาคสนาม · {formatThaiHeader()}</p>
+          <p className="ov-term-context"><strong>{termLabel}</strong><span>{periodSubtitle}</span><i />ข้อมูล ณ {formatThaiHeader()}</p>
         </div>
         <div className="ov-head-actions">
-          <ShopSelect value={shopCode} options={shopOptions} termId={academicTermId ?? ""} terms={terms} baseParams={{ ...(academicTermId ? { academicTermId } : {}), ...(status !== "all" ? { status } : {}) }} gradeLevel={gradeLevel ? String(gradeLevel) : ""} section={section} classGroupOptions={classGroupOptions} showClassFilters={false} />
+          <ShopSelect value={shopCode} options={shopOptions} termId={academicTermId ?? ""} terms={terms} baseParams={{ ...(academicTermId ? { academicTermId } : {}) }} gradeLevel={gradeLevel ? String(gradeLevel) : ""} section={section} classGroupOptions={classGroupOptions} showClassFilters={false} />
           <ExportCsvButton
-            filename={`overview-${todayKey}.csv`}
-            headers={["ชื่อ", "ร้าน", "เช็กอิน", "เช็กเอาท์", "ชั่วโมงทำงาน", "สถานะ"]}
-            rows={filtered.map((r) => [r.name, r.shop, r.checkIn, r.checkOut, r.hours ?? (r.working ? "กำลังนับเวลา" : "–"), r.status === "done" ? "ครบ" : r.status === "working" ? "กำลังทำงาน" : r.status === "not-in" ? "ยังไม่เช็กอิน" : LEAVE_PILL[r.status].label])}
+            filename={`overview-${academicTermId ?? "all-terms"}.csv`}
+            headers={["นักศึกษา", "วันฝึก", "วันเช็กเอาต์", "ชั่วโมงที่บันทึก", "วันลา"]}
+            rows={termStudents.map((student) => [
+              `${student.user.firstName} ${student.user.lastName}`,
+              String(student.attendanceDays),
+              String(student.completeDays),
+              formatHours(student.totalMinutes),
+              String(student.leaveDays),
+            ])}
           />
         </div>
       </header>
 
-      <section className="ov-stat-grid" aria-label="สรุปวันนี้">
-        <article className="card ov-stat"><span>นักศึกษาทั้งหมด</span><strong>{allRows.length}</strong><small>คน · ภาคเรียนปัจจุบัน</small></article>
-        <article className="card ov-stat"><span>เช็กอินแล้ว</span><strong className="green">{checkedIn}</strong><small>{pct1(checkedIn)} ของทั้งหมด</small></article>
-        <article className="card ov-stat"><span>กำลังทำงาน</span><strong className="blue">{workingCount}</strong><small>ยังไม่เช็กเอาท์</small></article>
-        <article className="card ov-stat"><span>ยังไม่เช็กอิน</span><strong className="orange">{notIn}</strong><small>รอติดตาม</small></article>
-        <article className="card ov-stat"><span>ลาวันนี้</span><strong className="slate">{onLeave}</strong><small>ลา · วันหยุด · สายที่กำหนด</small></article>
+      <section className="ov-stat-grid" aria-label={`สรุปข้อมูลตลอด ${termLabel}`}>
+        <article className="card ov-stat" data-tone="slate"><span className="ov-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" /></svg></span><div><span>นักศึกษาในเทอม</span><strong>{hasTermRange ? termStudents.length : "—"}</strong><small>ตามตัวกรองที่เลือก</small></div></article>
+        <article className="card ov-stat" data-tone="green"><span className="ov-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></svg></span><div><span>มีประวัติเข้าฝึก</span><strong>{hasTermRange ? studentsWithAttendance.length : "—"}</strong><small>{hasTermRange ? `${attendanceRate} ของนักศึกษา` : "กำหนดช่วงเทอมก่อน"}</small></div></article>
+        <article className="card ov-stat" data-tone="blue"><span className="ov-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg></span><div><span>วันฝึกทั้งหมด</span><strong>{hasTermRange ? totalAttendanceDays.toLocaleString("th-TH") : "—"}</strong><small>รายการลงเวลาในเทอม</small></div></article>
+        <article className="card ov-stat" data-tone="purple"><span className="ov-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span><div><span>ชั่วโมงฝึกสะสม</span><strong>{hasTermRange ? totalHours : "—"}</strong><small>ชั่วโมง · เช็กเอาต์แล้ว</small></div></article>
+        <article className="card ov-stat" data-tone="orange"><span className="ov-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M5 8h14M7 8l-4 8h8L7 8Zm10 0-4 8h8l-4-8Z" /></svg></span><div><span>วันลา / วันหยุด</span><strong>{hasTermRange ? totalLeaveDays.toLocaleString("th-TH") : "—"}</strong><small>นับวันลาไม่ซ้ำในเทอม</small></div></article>
       </section>
 
       <div className="ov-main-grid">
-        <section className="card ov-analytics" aria-label="สถานะและอัตราการเช็กอิน">
-          <div className="ov-section-title"><h2>สถานะการเข้างานวันนี้</h2><span>รวม {allRows.length} คน</span></div>
-          <div className="ov-status-bar" role="img" aria-label={`กำลังทำงาน ${workingCount} คน เช็กเอาท์แล้ว ${checkedOutCount} คน ยังไม่เช็กอิน ${notIn} คน ลา ${onLeave} คน`}>
-            <span className="working" style={{ width: pct1(workingCount) }} />
-            <span className="checked" style={{ width: pct1(checkedOutCount) }} />
-            <span className="absent" style={{ width: pct1(notIn) }} />
-            <span className="leave" style={{ width: pct1(onLeave) }} />
-          </div>
-          <div className="ov-status-legend">
-            <span><i className="working" />กำลังทำงาน <b>{workingCount}</b></span>
-            <span><i className="checked" />เช็กเอาท์แล้ว <b>{checkedOutCount}</b></span>
-            <span><i className="absent" />ยังไม่เช็กอิน <b>{notIn}</b></span>
-            <span><i className="leave" />ลา <b>{onLeave}</b></span>
-          </div>
-          <div className="ov-chart-heading"><h3>อัตราการเช็กอิน 14 วันล่าสุด</h3><span>% ของนักศึกษาทั้งหมด</span></div>
-          <div className="ov-chart" role="img" aria-label="จำนวนผู้เช็กอินในช่วง 14 วันที่ผ่านมา">
-            <div className="ov-chart-y"><span>{maxDailyCount}</span><span>{Math.round(maxDailyCount / 2)}</span><span>0</span></div>
-            <div className="ov-chart-bars">
-              {dailyAttendanceCounts.map((day) => <div className="ov-chart-column" key={day.key} title={`${day.day}: ${day.count} คน`}>
-                <span className={day.today ? "today" : ""} style={{ height: `${Math.max(day.count ? 8 : 2, day.count / maxDailyCount * 100)}%` }} />
-                <small>{day.day}</small>
-              </div>)}
+        <section className="card ov-analytics" aria-label="ภาพรวมการเข้าฝึกในเทอมที่เลือก">
+          <div className="ov-section-title"><div><h2>ภาพรวมการเข้าฝึกในเทอมนี้</h2><p>{termRangeLabel}</p></div><span>{hasTermRange ? `${attendanceRate} มีประวัติเข้าฝึก` : "ยังไม่มีช่วงเทอม"}</span></div>
+          {hasTermRange ? <>
+            <div className="ov-status-bar" role="img" aria-label={`มีประวัติเข้าฝึก ${studentsWithAttendance.length} คน และยังไม่มีรายการลงเวลา ${studentsWithoutAttendance.length} คน`}>
+              <span className="working" style={{ width: `${termStudents.length ? studentsWithAttendance.length / termStudents.length * 100 : 0}%` }} />
+              <span className="absent" style={{ width: `${termStudents.length ? studentsWithoutAttendance.length / termStudents.length * 100 : 0}%` }} />
             </div>
-          </div>
+            <div className="ov-status-legend">
+              <span><i className="working" />มีประวัติเข้าฝึก <b>{studentsWithAttendance.length}</b></span>
+              <span><i className="absent" />ยังไม่มีรายการลงเวลา <b>{studentsWithoutAttendance.length}</b></span>
+              <span className="ov-term-total">เช็กเอาต์แล้ว {totalCompleteDays.toLocaleString("th-TH")} วัน</span>
+            </div>
+            <div className="ov-chart-heading"><h3>วันฝึกแยกรายเดือน</h3><span>จำนวนรายการลงเวลา</span></div>
+            {monthlyAttendanceCounts.length ? <div className="ov-chart" role="img" aria-label={`จำนวนวันฝึกแยกรายเดือนตลอด ${termLabel}`}>
+              <div className="ov-chart-y"><span>{maxMonthlyAttendanceDays.toLocaleString("th-TH")}</span><span>{Math.round(maxMonthlyAttendanceDays / 2).toLocaleString("th-TH")}</span><span>0</span></div>
+              <div className="ov-chart-bars" style={{ gridTemplateColumns: `repeat(${monthlyAttendanceCounts.length}, minmax(0, 1fr))` }}>
+                {monthlyAttendanceCounts.map((month) => <div className="ov-chart-column" key={month.key} title={`${month.label}: ${month.attendanceDays.toLocaleString("th-TH")} วัน`}>
+                  <span className={month.attendanceDays ? "has-data" : ""} style={{ height: `${Math.max(month.attendanceDays ? 8 : 2, month.attendanceDays / maxMonthlyAttendanceDays * 100)}%` }} />
+                  <small>{month.label}</small>
+                </div>)}
+              </div>
+            </div> : <p className="ov-empty">เทอมนี้ยังไม่มีรายการลงเวลา</p>}
+          </> : <p className="ov-empty">กรุณากำหนดวันเริ่มและวันสิ้นสุดของเทอมก่อนดูสรุป</p>}
         </section>
 
-        <section className="card ov-finance" aria-label="เงินส่วนตัวของนักศึกษา">
-          <h2>เงินส่วนตัวของนักศึกษา</h2>
-          <p>คงเหลือรวมเดือนนี้</p>
-          <strong className="ov-finance-total">{currency(outCents)}</strong>
-          <div className="ov-finance-row"><span>ยอดนำเข้า</span><strong>{currency(inCents)}</strong></div>
-          <div className="ov-finance-row"><span>ยอดคงเหลือ</span><strong>{currency(outCents)}</strong></div>
-          <div className="ov-finance-row"><span>ใช้ไป {spentPct}%</span><strong>{currency(spentCents)}</strong></div>
+        <section className="card ov-finance" aria-label={`สรุปการเงินตลอด ${termLabel}`}>
+          <div className="ov-section-title"><h2>การเงินตลอดเทอม</h2><Link href={financeHref}>ดูรายละเอียด →</Link></div>
+          <p>ยอดเงินจากรายการลงเวลาในช่วง {termLabel}</p>
+          <strong className="ov-finance-total">{hasTermRange ? currency(outCents) : "—"}</strong>
+          <div className="ov-finance-row"><span>ยอดนำเข้า</span><strong>{hasTermRange ? currency(inCents) : "—"}</strong></div>
+          <div className="ov-finance-row"><span>ยอดคงเหลือ</span><strong>{hasTermRange ? currency(outCents) : "—"}</strong></div>
+          <div className="ov-finance-row"><span>ใช้ไป {spentPct}%</span><strong>{hasTermRange ? currency(spentCents) : "—"}</strong></div>
           <div className="ov-money-bar" role="img" aria-label={`ใช้ไป ${spentPct}% ของเงินที่นำเข้า`}><span style={{ width: `${Math.min(100, spentPct)}%` }} /></div>
-          <Link href="/admin/finance">ดูรายละเอียดทั้งหมด →</Link>
         </section>
       </div>
 
       <div className="ov-bottom-grid">
-        <section id="not-checked-in-list" className="card ov-table-card" aria-label="นักศึกษาที่ยังไม่เช็กอินวันนี้">
-          <div className="ov-section-title"><h2>{status === "not" ? `รายชื่อผู้ยังไม่เช็กอินวันนี้ (${notIn})` : "ยังไม่ได้เช็กอินวันนี้"}</h2><Link href={`${pillHref("not")}#not-checked-in-list`}>ดู {notIn} คน →</Link></div>
-          {visibleNotCheckedInRows.length ? <div className="ov-table-scroll"><table className="ov-compact-table">
-            <thead><tr><th>ชื่อ–นามสกุล</th><th>รหัสนักศึกษา</th><th>สาขา</th><th>ชั้นปี</th><th>สถานะ</th></tr></thead>
-            <tbody>{visibleNotCheckedInRows.map((row) => <tr key={row.id}>
-              <td><span className="ov-user"><span className="ov-avatar" data-tone={toneOf(row.id)}>{row.name.charAt(0)}</span>{row.name}</span></td>
-              <td>{row.studentId}</td><td>{row.shop}</td><td>{row.grade}</td><td><span className="ov-mini-badge">รอเช็กอิน</span></td>
+        <section id="no-attendance-list" className="card ov-table-card" aria-label="นักศึกษาที่ยังไม่มีรายการลงเวลาในเทอมนี้">
+          <div className="ov-section-title"><h2>นักศึกษาที่ยังไม่มีรายการลงเวลาในเทอมนี้</h2><Link href={`/admin?${new URLSearchParams({ ...(academicTermId ? { academicTermId } : {}), ...(shopCode ? { shopCode } : {}), status: "not" })}#no-attendance-list`}>ดู {studentsWithoutAttendance.length} คน →</Link></div>
+          {visibleStudentsWithoutAttendance.length ? <div className="ov-table-scroll"><table className="ov-compact-table">
+            <thead><tr><th>ชื่อ–นามสกุล</th><th>รหัสนักศึกษา</th><th>สาขา</th><th>ชั้นปี</th><th>วันฝึก</th></tr></thead>
+            <tbody>{visibleStudentsWithoutAttendance.map((student) => <tr key={student.user.id}>
+              <td><span className="ov-user"><span className="ov-avatar" data-tone={toneOf(student.user.id)}>{student.user.firstName.charAt(0)}</span>{student.user.firstName} {student.user.lastName}</span></td>
+              <td>{student.user.studentId ?? "–"}</td><td>{student.user.shopCode ?? "–"}</td><td>{student.user.yearLevel ?? "–"}</td><td><span className="ov-mini-badge">ยังไม่มีข้อมูล</span></td>
             </tr>)}</tbody>
-          </table></div> : <p className="ov-empty">นักศึกษาเช็กอินครบแล้ว</p>}
+          </table></div> : <p className="ov-empty">{hasTermRange ? "นักศึกษาทุกคนมีรายการลงเวลาแล้ว" : "กำหนดช่วงเทอมเพื่อแสดงรายชื่อ"}</p>}
         </section>
 
-        <section className="card ov-latest" aria-label="เช็กอินล่าสุด">
-          <div className="ov-section-title"><h2>เช็กอินล่าสุด</h2><Link href={`/admin/attendance?date=${todayKey}`}>ดูทั้งหมด →</Link></div>
-          {recentCheckins.length ? <ul>{recentCheckins.map((record) => <li key={record.id}>
+        <section className="card ov-latest" aria-label="รายการลงเวลาล่าสุดในเทอม">
+          <div className="ov-section-title"><h2>รายการลงเวลาล่าสุดในเทอม</h2><Link href={attendanceHref}>ดูทั้งหมด →</Link></div>
+          {latestAttendanceRecords.length ? <ul>{latestAttendanceRecords.map((record) => <li key={record.id}>
             <span className="ov-latest-avatar">{record.user.firstName.charAt(0)}</span>
-            <span className="ov-latest-copy"><strong>{record.user.firstName} {record.user.lastName}</strong><small>{record.user.shopCode ?? "–"} · {formatTime(record.checkInAt)} น.</small></span>
-            <span className={`ov-mini-badge${record.checkOutAt ? " done" : ""}`}>{record.checkOutAt ? "ครบ" : "ทำงาน"}</span>
-          </li>)}</ul> : <p className="ov-empty">ยังไม่มีรายการเช็กอินวันนี้</p>}
+            <span className="ov-latest-copy"><strong>{record.user.firstName} {record.user.lastName}</strong><small>{dateLabel(bangkokDateKey(record.workDate))} · {formatTime(record.checkInAt)} น.</small></span>
+            <span className={`ov-mini-badge${record.checkOutAt ? " done" : ""}`}>{record.checkOutAt ? "เช็กเอาต์แล้ว" : "ยังไม่เช็กเอาต์"}</span>
+          </li>)}</ul> : <p className="ov-empty">เทอมนี้ยังไม่มีรายการลงเวลา</p>}
         </section>
       </div>
     </main>

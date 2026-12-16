@@ -476,7 +476,7 @@ export async function buildAdminAttendanceFilter(input: {
   query?: string;
 }): Promise<Prisma.AttendanceWhereInput> {
   const conditions: Prisma.AttendanceWhereInput[] = [];
-  let dateRange = input.monthRange;
+  let dateRange: { gte: Date; lt: Date } | null | undefined = input.monthRange;
 
   if (input.date) {
     const dayStart = new Date(`${input.date}T00:00:00.000Z`);
@@ -486,14 +486,17 @@ export async function buildAdminAttendanceFilter(input: {
   if (input.academicTermId) {
     conditions.push({ academicTermId: input.academicTermId });
     const term = await findAcademicTermDateRange(input.academicTermId);
-    const termRange = term?.startDate && term.endDate
-      ? { gte: term.startDate, lt: new Date(term.endDate.getTime() + DAY_MS) }
-      : null;
-    dateRange = termRange
-      ? dateRange
-        ? intersectDateRangeWithTerm(dateRange, term)
-        : termRange
-      : emptyDateRange();
+    if (term?.startDate && term.endDate) {
+      const termRange = {
+        gte: term.startDate,
+        lt: new Date(term.endDate.getTime() + DAY_MS),
+      };
+      dateRange = dateRange
+        ? intersectDateRangeWithTerm(dateRange, term) ?? emptyDateRange()
+        : termRange;
+    } else {
+      dateRange = emptyDateRange();
+    }
   }
 
   if (dateRange) {
