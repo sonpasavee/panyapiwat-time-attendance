@@ -1,20 +1,41 @@
 "use client";
 
 import { useState } from "react";
+import TermExportModal, { type ExportTermOption } from "../../components/term-export-modal";
 
-// ส่งออก .xlsx ฝั่ง client จากข้อมูลที่โหลดไว้แล้ว (ไม่เพิ่ม API ใหม่)
+// ใช้ modal ส่งออกตามเทอม; fallback รองรับชุดข้อมูลที่หน้าเดิมส่งมา
 export default function ExportMoneyButton({
   filename,
   headers,
   rows,
   label = "ส่งออก Excel (.xlsx)",
+  termOptions,
+  academicTermId,
+  month,
+  year,
+  userId,
+  filters,
 }: {
   filename: string;
   headers: string[];
   rows: (string | number)[][];
   label?: string;
+  termOptions?: ExportTermOption[];
+  academicTermId?: string;
+  month?: number;
+  year?: number;
+  userId?: string;
+  filters?: Record<string, string>;
 }) {
   const [busy, setBusy] = useState(false);
+
+  if (termOptions?.length) {
+    return <TermExportModal title={userId ? "ส่งออกการเงินรายบุคคล" : "ส่งออกการเงิน"}
+      subtitle="เลือกปีการศึกษา เทอม และช่วงข้อมูลที่ต้องการส่งออก" kind="finance"
+      terms={termOptions} defaultTermId={academicTermId ?? termOptions[0].id}
+      filenamePrefix={userId ? "การเงินรายบุคคล" : "การเงิน"} month={month} year={year}
+      userId={userId} filters={filters} triggerLabel={label} />;
+  }
 
   async function handleClick() {
     setBusy(true);

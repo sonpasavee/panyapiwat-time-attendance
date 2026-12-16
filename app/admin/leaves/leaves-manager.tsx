@@ -135,7 +135,6 @@ export default function LeavesManager({
   typeCounts,
   pagination,
   dateWindow,
-  exportHref,
   termOptions,
   academicTermId,
   shopOptions,
@@ -156,7 +155,6 @@ export default function LeavesManager({
   typeCounts: { total: number; SICK: number; PERSONAL: number; HOLIDAY: number };
   pagination: { page: number; pageCount: number; summary: string };
   dateWindow?: { start: string; end: string };
-  exportHref: string;
   termOptions: Array<{ id: string; academicYear: number; semester: number }>;
   academicTermId: string;
   shopOptions: string[];
@@ -310,7 +308,7 @@ export default function LeavesManager({
               ›
             </Link> : <span aria-disabled="true" style={{ opacity: 0.4, cursor: "not-allowed", minWidth: 44, width: 44, height: 44, borderRadius: "50%", background: "#eaf1ff", color: "#1750b8", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>›</span>}
           </nav>
-          <ExportCsvButton href={exportHref} />
+          <ExportCsvButton exportKind="leaves" termOptions={termOptions} academicTermId={academicTermId} month={month} year={year} title="ส่งออกการลา" filenamePrefix="การลา" filters={{ q: filters.q, shopCode, type: filters.type, gradeLevel, section }} />
         </div>
       </div>
 

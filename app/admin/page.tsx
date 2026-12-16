@@ -212,6 +212,12 @@ export default async function AdminOverviewPage({
         <div className="ov-head-actions">
           <ShopSelect value={shopCode} options={shopOptions} termId={academicTermId ?? ""} terms={terms} baseParams={{ ...(academicTermId ? { academicTermId } : {}) }} gradeLevel={gradeLevel ? String(gradeLevel) : ""} section={section} classGroupOptions={classGroupOptions} showClassFilters={false} />
           <ExportCsvButton
+            exportKind="overview"
+            termOptions={terms}
+            academicTermId={academicTermId ?? ""}
+            title="ส่งออกภาพรวม"
+            filenamePrefix="ภาพรวม"
+            filters={{ shopCode, ...(gradeLevel ? { gradeLevel: String(gradeLevel) } : {}), section }}
             filename={`overview-${academicTermId ?? "all-terms"}.csv`}
             headers={["นักศึกษา", "วันฝึก", "วันเช็กเอาต์", "ชั่วโมงที่บันทึก", "วันลา"]}
             rows={termStudents.map((student) => [

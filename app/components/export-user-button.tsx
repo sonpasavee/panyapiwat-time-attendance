@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import TermExportModal, { type ExportTermOption } from "./term-export-modal";
 
 import { DownloadIcon } from "./report-helpers";
 
@@ -16,11 +17,26 @@ export type UserExportRow = {
 export default function ExportUserButton({
   filename,
   rows,
+  terms,
+  academicTermId,
+  month,
+  year,
+  userId,
 }: {
   filename: string;
   rows: UserExportRow[];
+  terms?: ExportTermOption[];
+  academicTermId?: string;
+  month?: number;
+  year?: number;
+  userId?: string;
 }) {
   const [busy, setBusy] = useState(false);
+
+  if (terms?.length) return <TermExportModal title="ส่งออกรายงานชั่วโมงรายบุคคล"
+    subtitle="เลือกปีการศึกษา เทอม และช่วงข้อมูลที่ต้องการส่งออก" kind="hours"
+    terms={terms} defaultTermId={academicTermId ?? terms[0].id} filenamePrefix="รายงานชั่วโมงรายบุคคล"
+    month={month} year={year} userId={userId} triggerLabel="ส่งออกรายคน (.xlsx)" />;
 
   async function handleClick() {
     if (busy) return;

@@ -227,17 +227,6 @@ export default async function AdminLeavesPage({
     ...(filters.type ? { type: filters.type } : {}),
   };
 
-  const exportParams = new URLSearchParams({
-    month: String(month),
-    year: String(year),
-    ...(q ? { q } : {}),
-    ...(shopCode ? { shopCode } : {}),
-    ...(gradeLevel ? { gradeLevel: String(gradeLevel) } : {}),
-    ...(section ? { section } : {}),
-    ...(academicTermId ? { academicTermId } : {}),
-    ...(filters.type ? { type: filters.type } : {}),
-  });
-
   return (
     <>
     {termDateRangeMissing ? (
@@ -265,7 +254,6 @@ export default async function AdminLeavesPage({
       typeCounts={typeCounts}
       pagination={{ page, pageCount, summary }}
       dateWindow={dateWindow}
-      exportHref={`/api/admin/leaves/export?${exportParams.toString()}`}
     />
     </>
   );

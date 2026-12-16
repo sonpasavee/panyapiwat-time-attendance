@@ -201,7 +201,7 @@ export default async function AdminUserReportPage({
           </Link> : <span aria-disabled="true" className="grid h-11 w-11 place-items-center rounded-full bg-[#eef3fa] text-[#33425b] opacity-40">›</span>}
         </div>
 
-        <ExportUserButton filename={fileName} rows={exportRows} />
+        <ExportUserButton filename={fileName} rows={exportRows} terms={terms} academicTermId={termId ?? ""} month={month} year={year} userId={validId} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">

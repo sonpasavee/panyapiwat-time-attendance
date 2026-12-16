@@ -13,10 +13,7 @@ import { listClassGroupFilters } from "@/services/user.service";
 import { canShiftDateWithinTerm, canShiftMonthWithinTerm, clampMonthToTerm, defaultAcademicTermId } from "@/services/academic-term.logic";
 import "./reports.css";
 
-import ExportExcelModal, {
-  type DailyExportRow,
-  type MonthlyExportRow,
-} from "../../components/export-excel-modal";
+import TermExportModal from "../../components/term-export-modal";
 import Pager from "../../components/pager";
 import AutoSubmitFilterForm from "../../components/auto-submit-filter-form";
 import {
@@ -36,7 +33,6 @@ import {
   ReportStat,
   shortDayLabel,
   StatusBadge,
-  thaiYear,
   todayISO,
 } from "../../components/report-helpers";
 
@@ -172,40 +168,6 @@ export default async function AdminReportsPage({
   const prevMonth = shiftMonth(month, year, -1);
   const nextMonth = shiftMonth(month, year, 1);
 
-  // ข้อมูลสำหรับ export (serialize ฝั่ง server แล้วส่งให้ modal ฝั่ง client)
-  const dailyExport: DailyExportRow[] = daily.rows.map((r) => ({
-    name: `${r.user.firstName} ${r.user.lastName}`,
-    code: r.user.studentId ?? r.user.employeeCode ?? "–",
-    shop: r.user.shopCode ?? "–",
-    checkIn: formatClock(r.checkInAt),
-    checkOut: formatClock(r.checkOutAt),
-    hours: formatHours(r.workMinutes),
-    status:
-      r.status === "COMPLETE" ? "ครบ"
-      : r.status === "WORKING" ? "กำลังทำงาน"
-      : r.status === "MISSED_CHECKOUT" ? "ไม่ได้เช็กเอาท์"
-      : r.status === "NO_CHECKIN" ? "ยังไม่เช็กอิน"
-      : r.status === "SICK" ? "ลาป่วย"
-      : r.status === "PERSONAL" ? "ลากิจ"
-      : "วันหยุด",
-    photo: [r.checkInPhotoUrl, r.checkOutPhotoUrl].filter(Boolean).join(" "),
-  }));
-  const monthlyExport: MonthlyExportRow[] = monthly.rows.map((r) => ({
-    name: `${r.user.firstName} ${r.user.lastName}`,
-    code: r.user.studentId ?? r.user.employeeCode ?? "–",
-    shop: r.user.shopCode ?? "–",
-    attendanceDays: r.attendanceDays,
-    completeDays: r.completeDays,
-    leaveDays: r.leaveDays,
-    hours: formatHours(r.totalMinutes),
-    avgPerDay: formatHours(
-      r.attendanceDays > 0 ? Math.round(r.totalMinutes / r.attendanceDays) : null,
-    ),
-  }));
-  const [dy, dm, dd] = date.split("-").map(Number);
-  const dayFilename = `ชั่วโมงทำงาน_${thaiYear(dy)}-${String(dm).padStart(2, "0")}-${String(dd).padStart(2, "0")}.xlsx`;
-  const monthFilename = `ชั่วโมงทำงาน_${thaiYear(year)}-${String(month).padStart(2, "0")}.xlsx`;
-
   return (
     <div className="flex flex-col gap-5">
       {termDateRangeMissing ? (
@@ -280,16 +242,11 @@ export default async function AdminReportsPage({
           </div>
         )}
 
-        <ExportExcelModal
-          daily={dailyExport}
-          monthly={monthlyExport}
-          defaultType={view}
-          dailyLabel={shortDayLabel(date)}
-          monthlyLabel={monthLabel(month, year)}
-          dayFilename={dayFilename}
-          monthFilename={monthFilename}
-          personCount={view === "daily" ? daily.totals.total : monthly.totals.total}
-        />
+        <TermExportModal title={view === "daily" ? "ส่งออกการลงเวลา" : "ส่งออกรายงานชั่วโมง"}
+          subtitle="เลือกปีการศึกษา เทอม และช่วงข้อมูลที่ต้องการส่งออก"
+          kind={view === "daily" ? "attendance" : "hours"} terms={terms}
+          defaultTermId={termId ?? terms[0]?.id ?? ""} filenamePrefix={view === "daily" ? "การลงเวลา" : "รายงานชั่วโมง"}
+          month={month} year={year} filters={{ q, shopCode, ...(gradeLevel ? { gradeLevel: String(gradeLevel) } : {}), section, ...(view === "daily" ? { date } : {}) }} triggerLabel="ส่งออก Excel (.xlsx)" />
       </div>
 
       {view === "daily" ? (

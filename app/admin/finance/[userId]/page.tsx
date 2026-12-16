@@ -202,6 +202,11 @@ export default async function AdminFinanceDetailPage({
           </Link> : <span aria-disabled="true" style={{ opacity: 0.4, cursor: "not-allowed", minWidth: 44, width: 44, height: 44, borderRadius: "50%", background: "#eaf1ff", color: "#1750b8", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>›</span>}
           </nav>
           <ExportMoneyButton
+            termOptions={terms}
+            academicTermId={academicTermId ?? ""}
+            month={month}
+            year={year}
+            userId={validId}
             filename={`การเงิน_${user.studentId ?? user.id}_${year}-${String(month).padStart(2, "0")}.xlsx`}
             label="ส่งออกรายคน (.xlsx)"
             headers={["วันที่", "เอาเข้า สด", "เอาเข้า TrueMoney", "เอาเข้ารวม", "คงเหลือ สด", "คงเหลือ TrueMoney", "คงเหลือรวม", "ใช้ไป สด", "ใช้ไป TrueMoney", "ใช้ไปรวม"]}

@@ -332,6 +332,14 @@ export default function AttendanceManager({
             </Link> : <span aria-disabled="true" style={{ opacity: 0.4, cursor: "not-allowed", minWidth: 44, width: 44, height: 44, borderRadius: "50%", background: "#eaf1ff", color: "#1750b8", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>›</span>}
           </nav>
           <ExportCsvButton
+            exportKind="attendance"
+            termOptions={termOptions}
+            academicTermId={academicTermId}
+            month={month}
+            year={year}
+            title="ส่งออกการลงเวลา"
+            filenamePrefix="การลงเวลา"
+            filters={{ q: filters.q, shopCode: filters.shopCode, gradeLevel: filters.gradeLevel, section: filters.section, date: filters.date, status }}
             filename={csvFilename}
             headers={["ชื่อ", "รหัส", "ร้าน", "วันที่", "เช็กอิน", "เช็กเอาท์", "ชั่วโมงทำงาน", "สถานะ"]}
             rows={csvRows}

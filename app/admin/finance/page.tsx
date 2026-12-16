@@ -205,6 +205,11 @@ export default async function AdminFinancePage({
             </Link> : <span aria-disabled="true" style={{ opacity: 0.4, cursor: "not-allowed", minWidth: 44, width: 44, height: 44, borderRadius: "50%", background: "#eaf1ff", color: "#1750b8", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>›</span>}
           </nav>
           <ExportMoneyButton
+            termOptions={terms}
+            academicTermId={academicTermId ?? ""}
+            month={month}
+            year={year}
+            filters={{ q, shopCode, ...(gradeLevel ? { gradeLevel: String(gradeLevel) } : {}), section }}
             filename={`การเงิน_${monthSlug}.xlsx`}
             headers={[
               "ชื่อ",
