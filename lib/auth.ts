@@ -52,8 +52,17 @@ export async function verifyPassword(
   stored: string,
 ) {
   if (stored.startsWith("$argon2id$")) {
-    return argon2Verify({ password, hash: stored })
-      .catch(() => false);
+    try {
+      return await argon2Verify({ password, hash: stored });
+    } catch (error) {
+      // Do not log the password or the stored hash. The message is enough to
+      // distinguish a WASM/runtime failure from an ordinary wrong password.
+      console.error(
+        "Argon2id password verification failed",
+        error instanceof Error ? error.message : "unknown error",
+      );
+      return false;
+    }
   }
 
   const [algorithm, saltText, hashText] = stored.split("$");
