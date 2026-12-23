@@ -18,8 +18,6 @@ import Pager from "../../components/pager";
 import AttendanceManager, { type AttendanceRow } from "./attendance-manager";
 import "./admin-attendance.css";
 
-export const instant = false;
-
 // 250 คน × 31 วัน = 7,750 แถวต่อเดือน เผื่อพื้นที่สำหรับ export ทั้งหมดตาม filter
 const CSV_EXPORT_LIMIT = 20_000;
 

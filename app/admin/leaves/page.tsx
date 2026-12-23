@@ -18,8 +18,6 @@ import { canShiftMonthWithinTerm, clampMonthToTerm, defaultAcademicTermId } from
 import LeavesManager, { type LeaveRow } from "./leaves-manager";
 import "./admin-leaves.css";
 
-export const instant = false;
-
 const PAGE_SIZE_BY_VIEW = {
   student: 10,
   timeline: 15,
