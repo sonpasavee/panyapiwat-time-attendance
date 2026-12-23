@@ -41,6 +41,12 @@ production branch. Use:
 Workers Builds will deploy after pushes to the production branch. Preview
 deployments can be enabled for pull requests if desired.
 
+Use a push to `dev-cf` to trigger this development Worker. The manual Deploy
+buttons in the build history can replay an older build from `main`; they do not
+change the Git branch. If a new build still shows `main`, verify that the
+`dev-cf` branch exists on GitHub and that the commit was pushed to that exact
+branch.
+
 ## Variables and secrets
 
 This application currently reads these names; it does not use Supabase client
