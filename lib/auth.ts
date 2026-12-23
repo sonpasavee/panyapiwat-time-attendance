@@ -9,7 +9,16 @@ import {
 import { promisify } from "node:util";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
-import { argon2id, argon2Verify } from "hash-wasm";
+import {
+  argon2id,
+  argon2Verify,
+  setWASMModules,
+} from "argon2-wasm-edge";
+// Cloudflare Workers requires the WASM modules to be statically bundled.
+// @ts-expect-error The Worker bundler provides the .wasm module type.
+import argon2WASM from "argon2-wasm-edge/wasm/argon2.wasm";
+// @ts-expect-error The Worker bundler provides the .wasm module type.
+import blake2bWASM from "argon2-wasm-edge/wasm/blake2b.wasm";
 
 import { ApiError } from "@/lib/api";
 import {
@@ -23,6 +32,8 @@ import {
 } from "@/repositories/auth.repository";
 
 const scrypt = promisify(scryptCallback);
+
+setWASMModules({ argon2WASM, blake2bWASM });
 
 const COOKIE = "attendance_session";
 const MAX_AGE = 60 * 60 * 8;

@@ -75,9 +75,10 @@ production database.
 
 - Prisma 7 is configured with `runtime = "cloudflare"` in
   [`prisma/schema.prisma`](../prisma/schema.prisma).
-- Password hashing uses `hash-wasm` Argon2id WebAssembly so it can run in
-  Cloudflare Workers without a native Node addon. Existing Argon2id PHC hashes
-  remain verifiable; test login through `cf:preview` before production.
+- Password hashing uses `argon2-wasm-edge` with statically bundled WebAssembly
+  so it can run in Cloudflare Workers without dynamic WASM compilation or a
+  native Node addon. Existing Argon2id PHC hashes remain verifiable; test login
+  through `cf:preview` before production.
 - The existing image-retention endpoint is an HTTP route. `vercel.json` cron
   settings are not applied by Workers. Configure an external scheduler or a
   custom Worker `scheduled()` handler before removing the Vercel deployment.
