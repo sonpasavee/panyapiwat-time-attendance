@@ -5,6 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
+    "cf:build": "npx --yes @opennextjs/cloudflare@1.21.2 build",
+    "cf:preview": "npx --yes @opennextjs/cloudflare@1.21.2 build && npx --yes @opennextjs/cloudflare@1.21.2 preview",
+    "cf:deploy": "npx --yes @opennextjs/cloudflare@1.21.2 build && npx --yes @opennextjs/cloudflare@1.21.2 deploy -- --keep-vars",
     "postinstall": "prisma generate",
     "start": "next start",
     "lint": "eslint",

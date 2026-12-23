@@ -17,7 +17,10 @@ function createPrismaClient() {
   // connections; the pooler can multiplex these connections upstream.
   const adapter = new PrismaPg({
     connectionString,
-    max: 2,
+    // Workers must not reuse a pg pool across requests. Keep this connection
+    // single-use; Cloudflare Hyperdrive is recommended for production pooling.
+    max: 1,
+    maxUses: 1,
     connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: 10_000,
   });

@@ -1,0 +1,5 @@
+# OpenNext uses NEXTJS_ENV to choose the local Next.js environment.
+NEXTJS_ENV=development
+
+# Copy the non-secret values from .env.local for local Worker preview.
+# Keep production values in Cloudflare Dashboard > Settings > Variables and Secrets.

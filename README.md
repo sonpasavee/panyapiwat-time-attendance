@@ -794,6 +794,10 @@ npm run build
 
 โปรเจกต์มี `vercel.json` ซึ่งเป็นการตั้งค่าเฉพาะของ Vercel และใช้ Vercel Cron สำหรับงานลบรูป จึงอธิบายเส้นทาง Vercel เป็นหลัก (ยังไม่พบ Dockerfile หรือ CI workflow ใน repository)
 
+สำหรับการย้ายไป Cloudflare Workers/OpenNext ให้ดูคู่มือแยกที่
+[`docs/cloudflare-deploy.md`](./docs/cloudflare-deploy.md) และตรวจข้อจำกัดของ
+`argon2` กับ cron ก่อนสลับ production traffic
+
 ### ข้อกำหนดเบื้องต้น
 
 1. บัญชี Vercel ที่ผูกกับ repository `sonpasavee/panyapiwat-time-attendance`
