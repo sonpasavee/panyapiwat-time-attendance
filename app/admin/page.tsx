@@ -23,8 +23,6 @@ import ExportCsvButton from "../components/export-csv-button";
 import ShopSelect from "./shop-select";
 import "./admin-overview.css";
 
-export const instant = false;
-
 type SearchParams = {
   shopCode?: string | string[];
   status?: string | string[];

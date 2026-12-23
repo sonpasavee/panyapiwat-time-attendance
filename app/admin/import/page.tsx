@@ -3,8 +3,6 @@ import { requireAdminPage } from "@/lib/page-auth";
 import ImportForm from "../../components/import-form";
 import { Card } from "../../components/ui";
 
-export const instant = false;
-
 const COLUMNS: Array<[string, string, string]> = [
   ["รหัสนักเรียน", "studentId", "รหัสประจำตัวนักเรียน"],
   ["ชื่อ", "firstName", "ชื่อจริง"],

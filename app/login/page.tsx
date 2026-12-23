@@ -4,8 +4,6 @@ import { currentUser } from "@/lib/auth";
 import LoginForm from "../components/login-form";
 import "./login.css";
 
-export const instant = false;
-
 export default async function LoginPage() {
   const user = await currentUser();
   if (user?.role === "ADMIN") redirect("/admin");

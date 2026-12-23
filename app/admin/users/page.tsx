@@ -6,8 +6,6 @@ import { defaultAcademicTermId } from "@/services/academic-term.logic";
 import UsersManager, { type ManagerUser } from "./users-manager";
 import "./users.css";
 
-export const instant = false;
-
 type SearchParams = {
   q?: string | string[];
   role?: string | string[];

@@ -15,8 +15,6 @@ import ExportMoneyButton from "./export-money-button";
 import AutoSubmitFilterForm from "../../components/auto-submit-filter-form";
 import "./finance.css";
 
-export const instant = false;
-
 type SearchParams = {
   view?: string | string[];
   month?: string | string[];

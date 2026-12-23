@@ -16,8 +16,6 @@ import { getMyDailyMoney } from "@/services/money-tracker.service";
 import ExportMoneyButton from "../export-money-button";
 import "../finance.css";
 
-export const instant = false;
-
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }

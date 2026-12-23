@@ -7,7 +7,6 @@ import YearPicker from "./year-picker";
 import { isAnnualPromotion } from "@/services/academic-term.logic";
 import "./terms.css";
 
-export const instant = false;
 type SearchParams = { targetTermId?: string | string[]; sourceTermId?: string | string[] };
 function first(value?: string | string[]) { return Array.isArray(value) ? value[0] : value; }
 function termLabel(term: { semester: number; academicYear: number }) { return `เทอม ${term.semester}/${term.academicYear}`; }

@@ -36,8 +36,6 @@ import {
   todayISO,
 } from "../../components/report-helpers";
 
-export const instant = false;
-
 type SearchParams = {
   view?: string | string[];
   date?: string | string[];

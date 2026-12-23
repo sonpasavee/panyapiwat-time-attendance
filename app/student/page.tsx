@@ -25,8 +25,6 @@ import DashboardActivity from "./dashboard-activity";
 import StudentTermPicker from "./student-term-picker";
 import "./dashboard.css";
 
-export const instant = false;
-
 function first(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
 }

@@ -13,8 +13,6 @@ import Pager from "../../components/pager";
 import AutoSubmitFilterForm from "../../components/auto-submit-filter-form";
 import { Badge, Card } from "../../components/ui";
 
-export const instant = false;
-
 type SearchParams = {
   page?: string | string[];
   pageSize?: string | string[];
