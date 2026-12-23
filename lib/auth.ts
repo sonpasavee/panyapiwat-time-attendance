@@ -16,9 +16,9 @@ import {
 } from "argon2-wasm-edge";
 // Cloudflare Workers requires the WASM modules to be statically bundled.
 // @ts-expect-error The Worker bundler provides the .wasm module type.
-import argon2WASM from "argon2-wasm-edge/wasm/argon2.wasm";
+import argon2WASM from "argon2-wasm-edge/wasm/argon2.wasm?module";
 // @ts-expect-error The Worker bundler provides the .wasm module type.
-import blake2bWASM from "argon2-wasm-edge/wasm/blake2b.wasm";
+import blake2bWASM from "argon2-wasm-edge/wasm/blake2b.wasm?module";
 
 import { ApiError } from "@/lib/api";
 import {
