@@ -35,6 +35,12 @@ export async function loginUser(username: string, password: string) {
       );
 
   if (!user || !valid) {
+    console.warn("Login rejected", {
+      userFound: Boolean(user),
+      hashType: user?.passwordHash
+        ? user.passwordHash.split("$").slice(0, 2).join("$")
+        : null,
+    });
     await recordLoginFailure(username);
 
     throw new ApiError(
