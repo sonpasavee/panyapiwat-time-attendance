@@ -687,7 +687,7 @@ studentId,firstName,lastName,employeeCode,shopCode,gradeLevel
 | --- | --- | --- |
 | Authentication | Login ด้วย `username` หรือ `studentId` (ทุกบทบาท) หรือ `employeeCode` เฉพาะ ADMIN; บัญชีที่ `isActive = false` เข้าไม่ได้ | `repositories/user.repository.ts`, `services/auth.service.ts` |
 | Session | Cookie `attendance_session` เป็น **HttpOnly, SameSite=Strict, path `/`, อายุ 8 ชั่วโมง, `Secure` เมื่อ production**; เก็บเฉพาะ **SHA-256 hash** ของ token ในฐานข้อมูล | `lib/auth.ts` |
-| Password hashing | **Argon2id** (`argon2.hash`) และรองรับการตรวจรหัสแบบเดิม `scrypt$...` เพื่อการย้ายข้อมูล | `lib/auth.ts` |
+| Password hashing | **Argon2id ผ่าน WebAssembly (`hash-wasm`)** และรองรับการตรวจรหัสแบบเดิม `scrypt$...` เพื่อการย้ายข้อมูล | `lib/auth.ts` |
 | Brute-force protection | นับเฉพาะกรณี "ไม่พบผู้ใช้หรือรหัสผ่านผิด" เพื่อลดความเสี่ยง timing attack | `services/auth.service.ts` |
 | Rate limiting | ผิดครบ 10 ครั้งในหน้าต่าง 15 นาทีต่อ identifier (case-insensitive) → `429 RATE_LIMITED` | `lib/auth.ts` |
 | Authorization | `requireUser(role)` เทียบ role ตรงตัว + page guards ฝั่ง server | `lib/auth.ts`, `lib/page-auth.ts` |

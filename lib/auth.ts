@@ -9,7 +9,7 @@ import {
 import { promisify } from "node:util";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
-import argon2 from "argon2";
+import { argon2id, argon2Verify } from "hash-wasm";
 
 import { ApiError } from "@/lib/api";
 import {
@@ -36,11 +36,14 @@ function tokenHash(token: string) {
 }
 
 export async function hashPassword(password: string) {
-  return argon2.hash(password, {
-    type: argon2.argon2id,
-    memoryCost: 19456,
-    timeCost: 2,
+  return argon2id({
+    password,
+    salt: randomBytes(16),
+    memorySize: 19456,
+    iterations: 2,
     parallelism: 1,
+    hashLength: 32,
+    outputType: "encoded",
   });
 }
 
@@ -49,8 +52,7 @@ export async function verifyPassword(
   stored: string,
 ) {
   if (stored.startsWith("$argon2id$")) {
-    return argon2
-      .verify(stored, password)
+    return argon2Verify({ password, hash: stored })
       .catch(() => false);
   }
 
