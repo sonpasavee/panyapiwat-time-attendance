@@ -196,7 +196,25 @@ export async function currentUser() {
     return null;
   }
 
-  const session = await findSession(tokenHash(token));
+  let session;
+  try {
+    session = await findSession(tokenHash(token));
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? String((error as { code?: unknown }).code ?? "")
+        : "";
+
+    // Keep the token and connection string out of logs while preserving the
+    // Prisma/Postgres reason needed to diagnose a Worker-only DB failure.
+    console.error("Session lookup failed", {
+      name: error instanceof Error ? error.name : "UnknownError",
+      code,
+      message: detail.slice(0, 500),
+    });
+    throw error;
+  }
 
   if (
     !session ||
