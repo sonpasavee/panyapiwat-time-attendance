@@ -79,9 +79,11 @@ production database.
   so it can run in Cloudflare Workers without dynamic WASM compilation or a
   native Node addon. Existing Argon2id PHC hashes remain verifiable; test login
   through `cf:preview` before production.
-- The existing image-retention endpoint is an HTTP route. `vercel.json` cron
-  settings are not applied by Workers. Configure an external scheduler or a
-  custom Worker `scheduled()` handler before removing the Vercel deployment.
+- The development Worker now uses `worker.ts` as a wrapper around the OpenNext
+  HTTP handler and provides a Cloudflare `scheduled()` handler for the image-
+  retention endpoint. Its Dev trigger is `0 17 * * *` (17:00 UTC / midnight
+  Thailand time). Production needs its own wrapper URL, Worker config, and
+  trigger before removing the Vercel deployment.
 - Run database migrations from a controlled environment with the production
   database URL; do not run Prisma migrations as part of every Worker request.
 

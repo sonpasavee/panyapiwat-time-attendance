@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "pat-kk-dev",
-  "main": ".open-next/worker.js",
+  "main": "worker.ts",
   "compatibility_date": "2024-12-30",
   "compatibility_flags": [
     "nodejs_compat",
@@ -19,6 +19,9 @@
       "remote": true
     }
   ],
+  "triggers": {
+    "crons": ["0 17 * * *"]
+  },
   "services": [
     {
       "binding": "WORKER_SELF_REFERENCE",
