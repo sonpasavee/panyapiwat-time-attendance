@@ -24,7 +24,17 @@ function formatTermRange(startDate: string, endDate: string) {
   return { label: `${format(startDate)} – ${format(endDate)}`, days };
 }
 
-function TermControls({ term }: { term: TermSetting }) {
+function TermControls({
+  term,
+  compact = false,
+  selected = false,
+  onSelect,
+}: {
+  term: TermSetting;
+  compact?: boolean;
+  selected?: boolean;
+  onSelect?: () => void;
+}) {
   const router = useRouter();
   const [startDate, setStartDate] = useState(term.startDate ?? "");
   const [endDate, setEndDate] = useState(term.endDate ?? "");
@@ -45,6 +55,21 @@ function TermControls({ term }: { term: TermSetting }) {
   const dateRange = startDate && endDate && startDate <= endDate
     ? formatTermRange(startDate, endDate)
     : null;
+
+  if (compact) {
+    return (
+      <li className={`terms-setting terms-setting-summary${selected ? " selected" : ""}`}>
+        <button type="button" className="terms-term-summary" onClick={onSelect} aria-pressed={selected}>
+          <span className="terms-setting-title">
+            <span>ปีการศึกษา {term.academicYear}</span>
+            <strong>{termLabel(term)}</strong>
+            <small>{term.startDate && term.endDate ? `${formatTermDate(term.startDate)} – ${formatTermDate(term.endDate)}` : "ยังไม่ได้กำหนดช่วงวันที่"}</small>
+          </span>
+          {term.isActive ? <span className="terms-active-badge">กำลังใช้งาน</span> : <span className="terms-badge">ยังไม่เปิดใช้</span>}
+        </button>
+      </li>
+    );
+  }
 
   async function saveDates() {
     if (isSaving) return false;
@@ -137,7 +162,7 @@ function TermControls({ term }: { term: TermSetting }) {
   }
 
   return (
-    <li className="terms-setting">
+    <li className="terms-setting terms-setting-detail">
       <div className="terms-setting-heading">
         <div className="terms-setting-title">
           <span>ปีการศึกษา {term.academicYear}</span>
@@ -333,9 +358,29 @@ function formatTermDate(value: string) {
 }
 
 export default function TermSettings({ terms }: { terms: TermSetting[] }) {
+  const [selectedId, setSelectedId] = useState(terms[0]?.id ?? "");
+  const selectedTerm = terms.find((term) => term.id === selectedId) ?? terms[0];
+
+  if (!selectedTerm) return null;
+
   return (
-    <ul className="terms-settings-list">
-      {terms.map((term) => <TermControls key={term.id} term={term} />)}
-    </ul>
+    <div className="terms-settings-board">
+      <aside className="terms-term-list" aria-label="รายการภาคเรียน">
+        <ul className="terms-settings-list">
+          {terms.map((term) => (
+            <TermControls
+              key={term.id}
+              term={term}
+              compact
+              selected={selectedTerm.id === term.id}
+              onSelect={() => setSelectedId(term.id)}
+            />
+          ))}
+        </ul>
+      </aside>
+      <section className="terms-term-detail" aria-label={`รายละเอียด${termLabel(selectedTerm)}`}>
+        <TermControls key={selectedTerm.id} term={selectedTerm} />
+      </section>
+    </div>
   );
 }

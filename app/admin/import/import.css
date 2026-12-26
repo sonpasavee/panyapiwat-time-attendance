@@ -1,0 +1,72 @@
+/* Step 5 visual alignment for the existing import page. */
+.admin-import-page {
+  gap: 24px;
+}
+
+.admin-import-page > header h1 {
+  color: #111827;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.admin-import-page > header p {
+  line-height: 1.5;
+}
+
+.admin-import-page > header p.text-\[\#1750b8\] {
+  color: #0066d6;
+}
+
+.admin-import-page .card {
+  padding: 24px;
+  border-color: #e8eaee;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+.admin-import-page .card h2 {
+  color: #111827;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.admin-import-page .card > p {
+  line-height: 1.5;
+}
+
+.admin-import-page table {
+  border-color: #e8eaee;
+}
+
+.admin-import-page table thead {
+  background: #e3f1ff;
+  color: #0066d6;
+}
+
+.admin-import-page table th,
+.admin-import-page table td {
+  min-height: 56px;
+  padding: 12px 16px;
+  border-color: #e8eaee;
+  white-space: nowrap;
+}
+
+.admin-import-page li {
+  border: 1px solid #e8eaee;
+  border-radius: 6px;
+  background: #fff;
+}
+
+@media (max-width: 1023px) {
+  .admin-import-page .card { padding: 20px; }
+}
+
+@media (max-width: 640px) {
+  .admin-import-page { gap: 16px; }
+  .admin-import-page .card { padding: 16px; }
+  .admin-import-page > header h1 { font-size: 20px; }
+  .admin-import-page .card input,
+  .admin-import-page .card select,
+  .admin-import-page .card button { min-height: 44px; }
+}

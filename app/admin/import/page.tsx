@@ -2,6 +2,7 @@ import { requireAdminPage } from "@/lib/page-auth";
 
 import ImportForm from "../../components/import-form";
 import { Card } from "../../components/ui";
+import "./import.css";
 
 const COLUMNS: Array<[string, string, string]> = [
   ["รหัสนักเรียน", "studentId", "รหัสประจำตัวนักเรียน"],
@@ -18,7 +19,7 @@ export default async function AdminImportPage() {
   await requireAdminPage();
 
   return (
-    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-6">
+    <div className="admin-import-page mx-auto flex w-full max-w-[720px] flex-col gap-6">
       <header>
         <h1 className="m-0 text-2xl font-bold leading-snug sm:text-[28px]">นำเข้ารายชื่อ</h1>
         <p className="mt-0.5 text-[15px] muted">

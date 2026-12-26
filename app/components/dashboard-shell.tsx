@@ -100,9 +100,9 @@ export default function DashboardShell({
   children,
 }: DashboardShellProps) {
   return (
-    <div className="min-h-screen">
+    <div className="dashboard-app min-h-screen">
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-[#e3e9f2] bg-white px-5 py-3 lg:hidden">
+      <header className="dashboard-mobile-header sticky top-0 z-30 flex items-center gap-3 lg:hidden">
         <div className="min-w-0 flex-1">
           <p className="m-0 truncate text-[15px] font-bold leading-tight">
             ศูนย์การเรียนปัญญาภิวัฒน์ขอนแก่น
@@ -113,11 +113,12 @@ export default function DashboardShell({
             </Suspense>
           </p>
         </div>
+        <DashboardNav items={items} orientation="mobile" />
         <Link
           href="/account/password"
           aria-label="เปลี่ยนรหัสผ่าน"
           title="เปลี่ยนรหัสผ่าน"
-          className="inline-flex h-11 w-11 flex-none items-center justify-center rounded-xl border border-[#e3e9f2] bg-white text-[#1750b8] hover:bg-[#eaf1ff]"
+          className="dashboard-icon-button inline-flex h-11 w-11 flex-none items-center justify-center"
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="8" cy="15" r="4" />
@@ -127,13 +128,10 @@ export default function DashboardShell({
         <LogoutButton compact />
       </header>
 
-      <div className="flex w-full items-start">
+      <div className="dashboard-layout flex w-full items-start">
         {/* Sidebar (desktop) */}
-        <aside className="sticky top-0 hidden h-screen w-[260px] shrink-0 flex-col gap-7 overflow-y-auto border-r border-[#e3e9f2] bg-white px-4 py-6 lg:flex">
+        <aside className="dashboard-sidebar sticky top-0 hidden h-screen w-[270px] shrink-0 flex-col overflow-y-auto lg:flex">
           <div className="px-2">
-            <p className="m-0 text-sm font-bold leading-6 text-[#0f1f3a]">
-              ศูนย์การเรียนปัญญาภิวัฒน์ขอนแก่น
-            </p>
             <p className="m-0 text-xs muted">{brandSub}</p>
           </div>
 
@@ -141,25 +139,27 @@ export default function DashboardShell({
 
           <div className="flex-1" />
 
-          <Suspense fallback={<SidebarUserCardFallback />}>
-            <SidebarUserCard />
-          </Suspense>
-
-          <div className="-mt-3">
+          <div>
             <LogoutButton />
           </div>
         </aside>
 
         {/* Content */}
-        <div className="min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pb-10">
-          {children}
+        <div className="dashboard-main min-w-0 flex-1">
+          <header className="dashboard-desktop-header hidden lg:flex">
+            <div className="dashboard-header-brand">
+              <strong>ศูนย์การเรียนปัญญาภิวัฒน์ขอนแก่น</strong>
+            </div>
+            <Suspense fallback={<SidebarUserCardFallback />}>
+              <SidebarUserCard />
+            </Suspense>
+          </header>
+          <div className="dashboard-content min-w-0 px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pb-10">
+            {children}
+          </div>
         </div>
       </div>
 
-      {/* Mobile bottom nav — แสดงไม่เกิน 5 ปุ่ม (เมนูที่เหลืออยู่ในปุ่ม "เมนู") */}
-      <div className="lg:hidden">
-        <DashboardNav items={items} orientation="bottom" />
-      </div>
     </div>
   );
 }

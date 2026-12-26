@@ -86,14 +86,16 @@ export function StatCard({
     <div className="card card-pad min-w-0">
       <div
         aria-hidden="true"
-        className="flex h-9 w-9 items-center justify-center rounded-[10px]"
+        className="stat-card-icon flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full"
         style={{ background: iconBg, color: iconColor }}
       >
         {icon}
       </div>
-      <p className="mt-3 text-[13px] muted">{label}</p>
-      <p className="mt-0.5 text-[clamp(1.15rem,5vw,1.625rem)] font-bold leading-[1.25] break-words tabular-nums">{value}</p>
-      {sub && <p className="m-0 text-xs muted break-words">{sub}</p>}
+      <div className="min-w-0">
+        <p className="mt-0 text-[18px] font-semibold leading-[1.4] break-words">{label}</p>
+        <p className="mt-0.5 text-[20px] font-semibold leading-[1.25] break-words tabular-nums">{value}</p>
+        {sub && <p className="m-0 text-xs muted break-words">{sub}</p>}
+      </div>
     </div>
   );
 }

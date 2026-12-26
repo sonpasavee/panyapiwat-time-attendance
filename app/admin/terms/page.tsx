@@ -4,6 +4,7 @@ import AcademicTermForm from "./academic-term-form";
 import EnrollmentTransferForm, { type TransferStudent } from "./enrollment-transfer-form";
 import TermSettings from "./term-settings";
 import YearPicker from "./year-picker";
+import TermsTabs from "./terms-tabs";
 import { isAnnualPromotion } from "@/services/academic-term.logic";
 import "./terms.css";
 
@@ -73,16 +74,6 @@ export default async function AdminTermsPage({ searchParams }: { searchParams: P
         <h1>จัดการภาคเรียน</h1>
         <p>สร้างเทอมและจัดรายชื่อนักศึกษาของแต่ละเทอม</p>
       </div>
-      {academicYear && targetTerm ? <YearPicker
-        selectedTermId={targetTerm.id}
-        options={Array.from(new Set(terms.map(term => term.academicYear)))
-          .map(year => {
-            const yearTerms = terms.filter(term => term.academicYear === year);
-            const preferredTerm = yearTerms.find(term => term.semester === 2) ?? yearTerms[0];
-            return preferredTerm ? { id: preferredTerm.id, academicYear: year } : null;
-          })
-          .filter((option): option is { id: string; academicYear: number } => option !== null)}
-      /> : null}
     </header>
     <section className="terms-stats" aria-label="สรุปภาคเรียน">
       <article className="terms-stat"><span className="terms-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><div><span>ภาคเรียนทั้งหมด</span><strong>{yearTerms.length}</strong><small>ปีการศึกษา {academicYear ?? "—"}</small></div></article>
@@ -90,40 +81,54 @@ export default async function AdminTermsPage({ searchParams }: { searchParams: P
       <article className="terms-stat"><span className="terms-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6M17 11h6"/></svg></span><div><span>นักศึกษาในเทอม 1/{academicYear ?? "—"}</span><strong>{firstSemesterRoster.length}</strong><small>คน</small></div></article>
       <article className="terms-stat featured"><span className="terms-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 7h14M17 3l4 4-4 4M17 17H3m4-4-4 4 4 4"/></svg></span><div><span>รอเพิ่มเข้าเทอม 2/{academicYear ?? "—"}</span><strong>{waitingForSecondSemester}</strong><small>เลือกนักศึกษาเพื่อเพิ่มเข้าเทอมปลายทาง</small></div></article>
     </section>
-    <div className="terms-layout">
-      <section className="terms-card terms-roster">
-        {terms.length > 0 ? <EnrollmentTransferForm
-          key={`${sourceTerm?.id ?? "none"}-${targetTerm?.id ?? "none"}`}
-          targetTermId={targetTerm?.id ?? ""}
-          targetTermLabel={targetTerm ? termLabel(targetTerm) : ""}
-          sourceTermId={sourceTerm?.id ?? ""}
-          sourceTermLabel={sourceTerm ? termLabel(sourceTerm) : ""}
-          isAnnualPromotion={Boolean(sourceTerm && targetTerm && isAnnualPromotion(sourceTerm, targetTerm))}
-          sourceTerms={sourceTerms.map(term => ({ id: term.id, label: termLabel(term) }))}
-          targetTerms={terms.map(term => ({ id: term.id, label: termLabel(term) }))}
-          students={students}
-          alreadyEnrolledUserIds={alreadyEnrolledUserIds}
-        /> : <p className="terms-empty">ยังไม่มีภาคเรียน กรุณาสร้างภาคเรียนใหม่ก่อน</p>}
-      </section>
-      <aside className="terms-sidebar">
-        <section className="terms-card terms-existing">
-          <div className="terms-existing-heading">
-            <h2>ภาคเรียน</h2>
-            <p className="terms-muted">กำหนดช่วงวันเพื่อคำนวณวันลา</p>
+    <TermsTabs
+      settings={
+        <section className="terms-card terms-settings-card">
+          <div className="terms-settings-card-heading">
+            <div className="terms-existing-heading">
+              <h2>ภาคเรียน</h2>
+              <p className="terms-muted">กำหนดช่วงวันเพื่อคำนวณวันลา</p>
+            </div>
+            <div className="terms-settings-heading-actions">
+              {academicYear && targetTerm ? <YearPicker
+                selectedTermId={targetTerm.id}
+                options={Array.from(new Set(terms.map(term => term.academicYear)))
+                  .map(year => {
+                    const yearTerms = terms.filter(term => term.academicYear === year);
+                    const preferredTerm = yearTerms.find(term => term.semester === 2) ?? yearTerms[0];
+                    return preferredTerm ? { id: preferredTerm.id, academicYear: year } : null;
+                  })
+                  .filter((option): option is { id: string; academicYear: number } => option !== null)}
+              /> : null}
+              <AcademicTermForm />
+            </div>
           </div>
           {yearTerms.length > 0 ? <TermSettings terms={yearTerms.map(term => ({
-            id: term.id,
-            academicYear: term.academicYear,
-            semester: term.semester,
-            startDate: term.startDate?.toISOString().slice(0, 10) ?? null,
-            endDate: term.endDate?.toISOString().slice(0, 10) ?? null,
-            isActive: term.isActive,
+              id: term.id,
+              academicYear: term.academicYear,
+              semester: term.semester,
+              startDate: term.startDate?.toISOString().slice(0, 10) ?? null,
+              endDate: term.endDate?.toISOString().slice(0, 10) ?? null,
+              isActive: term.isActive,
           }))} /> : <p className="terms-muted">ยังไม่มีภาคเรียน</p>}
         </section>
-        <section className="terms-card terms-create">
-          <AcademicTermForm />
+      }
+      enrollment={
+        <section className="terms-card terms-roster terms-enrollment-panel">
+          {terms.length > 0 ? <EnrollmentTransferForm
+            key={`${sourceTerm?.id ?? "none"}-${targetTerm?.id ?? "none"}`}
+            targetTermId={targetTerm?.id ?? ""}
+            targetTermLabel={targetTerm ? termLabel(targetTerm) : ""}
+            sourceTermId={sourceTerm?.id ?? ""}
+            sourceTermLabel={sourceTerm ? termLabel(sourceTerm) : ""}
+            isAnnualPromotion={Boolean(sourceTerm && targetTerm && isAnnualPromotion(sourceTerm, targetTerm))}
+            sourceTerms={sourceTerms.map(term => ({ id: term.id, label: termLabel(term) }))}
+            targetTerms={terms.map(term => ({ id: term.id, label: termLabel(term) }))}
+            students={students}
+            alreadyEnrolledUserIds={alreadyEnrolledUserIds}
+          /> : <p className="terms-empty">ยังไม่มีภาคเรียน กรุณาสร้างภาคเรียนใหม่ก่อน</p>}
         </section>
-      </aside>
-    </div>
+      }
+    />
   </main>;
 }

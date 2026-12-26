@@ -58,7 +58,7 @@ export default function DashboardNav({
   orientation = "sidebar",
 }: {
   items: NavItem[];
-  orientation?: "sidebar" | "bottom";
+  orientation?: "sidebar" | "bottom" | "mobile";
 }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -95,6 +95,75 @@ export default function DashboardNav({
       document.body.style.overflow = previousOverflow;
     };
   }, [menuOpen]);
+
+  if (orientation === "mobile") {
+    return (
+      <>
+        <button
+          ref={menuButtonRef}
+          type="button"
+          className="dashboard-menu-button"
+          aria-label="เปิดเมนู"
+          aria-expanded={menuOpen}
+          aria-controls="mobile-dashboard-drawer"
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          {menuOpen ? <CloseIcon /> : <MoreIcon />}
+        </button>
+        {menuOpen && (
+          <div className="dashboard-drawer-layer">
+            <button
+              type="button"
+              className="dashboard-drawer-backdrop"
+              aria-label="ปิดเมนู"
+              onClick={() => setMenuOpen(false)}
+            />
+            <aside
+              id="mobile-dashboard-drawer"
+              className="dashboard-drawer"
+              aria-label="เมนูหลัก"
+            >
+              <div className="dashboard-drawer-heading">
+                <strong>เมนูหลัก</strong>
+                <button
+                  ref={closeButtonRef}
+                  type="button"
+                  className="dashboard-drawer-close"
+                  aria-label="ปิดเมนู"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    requestAnimationFrame(() => menuButtonRef.current?.focus());
+                  }}
+                >
+                  <CloseIcon />
+                </button>
+              </div>
+              <nav aria-label="เมนูหลัก">
+                <ul className="dashboard-drawer-list">
+                  {items.map((item) => {
+                    const active = isActive(pathname, item);
+                    return (
+                      <li key={item.href}>
+                        <Link
+                          href={item.href}
+                          aria-current={active ? "page" : undefined}
+                          className="side-link"
+                          onClick={() => setMenuOpen(false)}
+                        >
+                          <span aria-hidden="true" className="inline-flex">{item.icon}</span>
+                          {item.label}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </nav>
+            </aside>
+          </div>
+        )}
+      </>
+    );
+  }
 
   if (orientation === "bottom") {
     const needsMenu = items.length > BOTTOM_PRIMARY + 1;

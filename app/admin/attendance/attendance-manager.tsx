@@ -190,6 +190,9 @@ export default function AttendanceManager({
   const [detailId, setDetailId] = useState<string | null>(null);
   const [detail, setDetail] = useState<DetailAttendance | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(Boolean(
+    filters.shopCode || filters.gradeLevel || filters.section || filters.date || filters.sort !== "desc",
+  ));
 
   function openDetail(id: string) {
     setDetail(null);
@@ -390,58 +393,50 @@ export default function AttendanceManager({
             maxLength={100}
           />
         </div>
-        <div className="att-shop">
-          <label htmlFor="att-shop" className="sr-only">รหัสร้าน</label>
-          <select
-            id="att-shop"
-            name="shopCode"
-            className="input"
-            defaultValue={filters.shopCode}
-            onChange={(e) => e.currentTarget.form?.requestSubmit()}
-          >
-            <option value="">รหัสร้าน (ทั้งหมด)</option>
-            {shopCodes.map((shopCode) => (
-              <option key={shopCode} value={shopCode}>{shopCode}</option>
-            ))}
-          </select>
+        <button
+          type="button"
+          className="btn btn-outline att-more-toggle"
+          aria-expanded={moreFiltersOpen}
+          aria-controls="att-more-filters"
+          onClick={() => setMoreFiltersOpen((open) => !open)}
+        >
+          ตัวกรองเพิ่มเติม{(filters.shopCode || filters.gradeLevel || filters.section || filters.date || filters.sort !== "desc") ? " · เลือกอยู่" : ""}
+        </button>
+        <div className="att-active-filters" aria-label="ตัวกรองที่เลือกอยู่">
+          {filters.shopCode ? <span>ร้าน: {filters.shopCode}</span> : null}
+          {filters.gradeLevel ? <span>ปี: {filters.gradeLevel}</span> : null}
+          {filters.section ? <span>ห้อง: {filters.section}</span> : null}
+          {filters.date ? <span>วันที่: {filters.date}</span> : null}
+          {filters.sort !== "desc" ? <span>เรียง: เก่า → ใหม่</span> : null}
         </div>
-        <select name="gradeLevel" className="input att-filter-select" defaultValue={filters.gradeLevel} aria-label="ชั้นปี" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
-          <option value="">ทุกชั้นปี</option>
-          {[...new Set(classGroupOptions.map((group) => group.yearLevel))].sort((a, b) => a - b).map((yearLevel) => <option key={yearLevel} value={yearLevel}>ปี {yearLevel}</option>)}
-        </select>
-        <select name="section" className="input att-filter-select" defaultValue={filters.section} aria-label="ห้อง" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
-          <option value="">ทุกห้อง</option>
-          {[...new Set(classGroupOptions.map((group) => group.section))].sort().map((section) => <option key={section} value={section}>ห้อง {section}</option>)}
-        </select>
-        <div className="att-field">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="2" />
-            <path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" strokeWidth="2" />
-          </svg>
-          <label htmlFor="att-date" className="sr-only">วันที่ (เจาะจง)</label>
-          <input
-            id="att-date"
-            name="date"
-            type="date"
-            className="input"
-            defaultValue={filters.date}
-          />
-        </div>
-        <div className="att-sort">
-          <label htmlFor="att-sort" className="sr-only">เรียงลำดับ</label>
-          <select
-            id="att-sort"
-            name="sort"
-            className="input"
-            defaultValue={filters.sort}
-            onChange={(e) => {
-              const form = e.currentTarget.form;
-              if (form) form.requestSubmit();
-            }}
-          >
-            <option value="desc">ใหม่ → เก่า</option>
-            <option value="asc">เก่า → ใหม่</option>
+        <div id="att-more-filters" className={moreFiltersOpen ? "att-more-filters is-open" : "att-more-filters"}>
+          <div className="att-shop">
+            <label htmlFor="att-shop" className="sr-only">รหัสร้าน</label>
+            <select id="att-shop" name="shopCode" className="input" defaultValue={filters.shopCode} onChange={(e) => e.currentTarget.form?.requestSubmit()}>
+              <option value="">รหัสร้าน (ทั้งหมด)</option>
+              {shopCodes.map((shopCode) => <option key={shopCode} value={shopCode}>{shopCode}</option>)}
+            </select>
+          </div>
+          <select name="gradeLevel" className="input att-filter-select" defaultValue={filters.gradeLevel} aria-label="ชั้นปี" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
+            <option value="">ทุกชั้นปี</option>
+            {[...new Set(classGroupOptions.map((group) => group.yearLevel))].sort((a, b) => a - b).map((yearLevel) => <option key={yearLevel} value={yearLevel}>ปี {yearLevel}</option>)}
           </select>
+          <select name="section" className="input att-filter-select" defaultValue={filters.section} aria-label="ห้อง" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
+            <option value="">ทุกห้อง</option>
+            {[...new Set(classGroupOptions.map((group) => group.section))].sort().map((section) => <option key={section} value={section}>ห้อง {section}</option>)}
+          </select>
+          <div className="att-field">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="2" /><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" strokeWidth="2" /></svg>
+            <label htmlFor="att-date" className="sr-only">วันที่ (เจาะจง)</label>
+            <input id="att-date" name="date" type="date" className="input" defaultValue={filters.date} />
+          </div>
+          <div className="att-sort">
+            <label htmlFor="att-sort" className="sr-only">เรียงลำดับ</label>
+            <select id="att-sort" name="sort" className="input" defaultValue={filters.sort} onChange={(e) => e.currentTarget.form?.requestSubmit()}>
+              <option value="desc">ใหม่ → เก่า</option>
+              <option value="asc">เก่า → ใหม่</option>
+            </select>
+          </div>
         </div>
         <button type="submit" className="btn btn-primary att-submit">
           ค้นหา
