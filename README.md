@@ -65,7 +65,7 @@
 
 - ไม่มี workflow อนุมัติการลา, ไม่มีระบบแจ้งเตือน (อีเมล/LINE), ไม่มี audit log และไม่มีโหมดออฟไลน์
 - ปัจจุบันไม่มีสคริปต์ seed/bootstrap สำหรับสร้าง **ADMIN คนแรก** (ดู [ฐานข้อมูลและ Prisma](#ฐานข้อมูลและ-prisma))
-- `documents/image-retention.md` ระบุว่า Vercel Hobby เรียก cron ได้วันละ 1 ครั้ง (และอาจเรียกภายในชั่วโมงที่ตั้งไว้) รูปที่หมดอายุแล้วจึงอาจค้างบน Cloudinary ได้อีกไม่เกิน 1 วัน แม้แอปจะซ่อนไปแล้ว
+- `documents/image-retention.md` ระบุการทำงานของ Cloudflare Scheduled Trigger สำหรับลบรูปที่หมดอายุ
 - ยังไม่มี end-to-end test; การทดสอบอัตโนมัติมีเฉพาะ unit test ของ logic
 - การลาตรวจช่วงวันที่ทับซ้อนกันไม่ได้ (ไม่มี validation เรื่อง overlap) — ระบบบันทึกตามที่ผู้ใช้กรอก
 - สเปก OpenAPI และ Swagger UI ต้องอัปเดตด้วยมือเมื่อแก้ endpoint — โปรเจกต์ยังไม่มี CI ตรวจความสอดคล้องระหว่างสเปกกับโค้ด
@@ -124,7 +124,7 @@
 | Testing | Node.js built-in test runner | Node 24 | Unit test ของ logic/validator | `tests/api-logic.test.mjs` |
 | Lint | ESLint + `eslint-config-next` | `^9`, 16.4.0 | ตรวจคุณภาพโค้ด | `eslint.config.mjs` |
 | Env loading (CLI) | `dotenv` | `^17.4.2` | ให้ Prisma CLI อ่าน `.env` | `prisma7.config.ts` |
-| Deployment | Vercel (Cron + Hosting) | — | Host แอปและตั้งเวลา cron | `vercel.json` |
+| Deployment | Cloudflare Workers + OpenNext | `@opennextjs/cloudflare` | Host แอปและตั้งเวลา cron | `wrangler.jsonc`, `worker.ts` |
 
 > ตัวเลขเวอร์ชันด้านบนอ่านจาก `package.json` และผลของ `npx prisma -v` บนเครื่องพัฒนา ไม่ได้มาจากเอกสารภายนอก
 
@@ -403,7 +403,8 @@ panyapiwat-time-attendance/
 ├── next.config.ts                   Turbopack + cacheComponents + partialPrefetching
 ├── eslint.config.mjs                ESLint (next core-web-vitals + typescript)
 ├── tsconfig.json                    TypeScript + path alias `@/*` → repository root
-└── vercel.json                      ตั้งเวลา cron ลบรูป (17:00 UTC ทุกวัน)
+├── wrangler.jsonc                   Cloudflare Worker, Hyperdrive และ Cron Trigger
+└── worker.ts                        OpenNext handler และ Scheduled Trigger
 ```
 
 **จุดที่ควรรู้ก่อนแก้โค้ด**
@@ -792,22 +793,20 @@ npm run build
 
 ## การ Deploy
 
-โปรเจกต์มี `vercel.json` ซึ่งเป็นการตั้งค่าเฉพาะของ Vercel และใช้ Vercel Cron สำหรับงานลบรูป จึงอธิบายเส้นทาง Vercel เป็นหลัก (ยังไม่พบ Dockerfile หรือ CI workflow ใน repository)
-
-สำหรับการย้ายไป Cloudflare Workers/OpenNext ให้ดูคู่มือแยกที่
+การ deploy ของโปรเจกต์ใช้ Cloudflare Workers/OpenNext เป็นหลัก ให้ดูคู่มือที่
 [`docs/cloudflare-deploy.md`](./docs/cloudflare-deploy.md) และตรวจข้อจำกัดของ
 `argon2` กับ cron ก่อนสลับ production traffic
 
 ### ข้อกำหนดเบื้องต้น
 
-1. บัญชี Vercel ที่ผูกกับ repository `sonpasavee/panyapiwat-time-attendance`
+1. บัญชี Cloudflare ที่มีสิทธิ์ deploy Worker และตั้งค่า Secrets/Hyperdrive
 2. PostgreSQL สำหรับ Production แยกจาก Development พร้อมนโยบาย backup/PITR
 3. บัญชี Cloudinary สำหรับ Production
 4. ADMIN คนแรกที่เตรียมไว้แล้ว (ไม่มี seed)
 
 ### Production Environment Variables
 
-ตั้งใน Vercel Project Settings → Environment Variables (Production และ Preview ถ้าต้องการทดสอบ): `DATABASE_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CRON_SECRET` (ดู [ตัวแปรแวดล้อม](#ตัวแปรแวดล้อม)) — **ห้าม commit ค่าจริง**
+ตั้งค่าใน Cloudflare Worker Secrets/Variables: `DATABASE_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CRON_SECRET` (ดู [ตัวแปรแวดล้อม](#ตัวแปรแวดล้อม)) — **ห้าม commit ค่าจริง**
 
 ### ขั้นตอน Deploy
 
@@ -816,23 +815,23 @@ npm run build
    ```bash
    npx prisma migrate deploy
    ```
-3. Vercel จะรัน build command ของโปรเจกต์ (`npm run build` = `prisma generate && next build`) หลังติดตั้ง dependencies
-4. ต้องใช้ **Node.js runtime** (ไม่ใช่ Edge) เพราะ Prisma, `pg` และ `argon2` ต้องการ runtime ของ Node
-5. หลัง deploy ตรวจ URL ที่ Vercel แสดง
+3. รัน `npm run cf:build` เพื่อสร้าง OpenNext Worker bundle
+4. Deploy ด้วย `npm run cf:deploy` หรือ Cloudflare Workers Builds ที่ใช้ `wrangler.jsonc`
+5. หลัง deploy ตรวจ Custom Domain/Worker URL และ Runtime Logs
 
 ### Cron และงานตามกำหนดเวลา
 
-- `vercel.json` ตั้ง cron ไว้ที่ path `/api/cron/expire-attendance-images` โดย `schedule: "0 17 * * *"` = **17:00 UTC (เที่ยงคืนเวลาไทย) ทุกวัน**
-- Vercel จะส่ง `Authorization: Bearer <CRON_SECRET>` ให้อัตโนมัติเมื่อเรียก cron route
+- `wrangler.jsonc` ตั้ง Cron Trigger เป็น `0 17 * * *` = **17:00 UTC (เที่ยงคืนเวลาไทย) ทุกวัน**
+- `worker.ts` ส่ง `Authorization: Bearer <CRON_SECRET>` ให้ cron route ภายใน Worker
 - ถ้าไม่ได้ตั้ง `CRON_SECRET` หรือค่าไม่ตรง endpoint จะตอบ `401 UNAUTHORIZED` และไม่ลบข้อมูลใด ๆ
 - งานนี้ประมวลผลเป็น batch (สูงสุด 300 รูปต่อชนิด, concurrency 10); ถ้ามีมากกว่าขนาด batch จะทำต่อในรอบถัดไป และรายงาน `hasMore`
 - รายละเอียดเพิ่มเติม: [`documents/image-retention.md`](./documents/image-retention.md)
 
 ### Logs, Monitoring และ Custom Domain
 
-- **Logs:** ดู Build Logs และ Runtime/Function Logs ในหน้า Project ของ Vercel — error ที่ route ไม่ได้จัดการจะถูกบันทึกผ่าน `console.error("API request failed", error)` ใน `lib/api.ts` และงาน cron มี log ของตัวเอง (`Attendance image expiration job failed`)
+- **Logs:** ดู Build Logs และ Runtime Logs ใน Cloudflare Dashboard — error ที่ route ไม่ได้จัดการจะถูกบันทึกผ่าน `console.error("API request failed", error)` ใน `lib/api.ts` และงาน cron มี log ของตัวเอง (`Attendance image expiration job failed`)
 - **Monitoring:** ยังไม่พบ APM/Error tracking (เช่น Sentry) ในโค้ด — แนะนำให้เพิ่มก่อนใช้งานจริงระยะยาว
-- **Custom Domain:** ตั้งใน Vercel Project Settings → Domains; Vercel ออก HTTPS ให้ ซึ่งจำเป็นเพราะ cookie session ตั้ง `Secure` เมื่อ `NODE_ENV=production` (ไม่ต้องแก้ `Origin` ในโค้ด เพราะ CSRF ตรวจเทียบกับ origin ของ request เอง)
+- **Custom Domain:** ตั้งใน Cloudflare Workers และตรวจ HTTPS ให้เรียบร้อย ซึ่งจำเป็นเพราะ cookie session ตั้ง `Secure` เมื่อ `NODE_ENV=production`
 - **Health check:** ไม่มี endpoint เฉพาะ (ดูหมายเหตุด้านล่าง)
 
 ### Post-Deployment Verification
@@ -840,10 +839,10 @@ npm run build
 | ตรวจสอบ | วิธี |
 | --- | --- |
 | แอปทำงาน | เปิดหน้าแรกและหน้า `/login` |
-| ฐานข้อมูลเชื่อมได้ | login ด้วยบัญชีที่มีอยู่; ถ้า error ให้ดู log ฝั่ง Vercel และรัน `npx prisma migrate status` |
+| ฐานข้อมูลเชื่อมได้ | login ด้วยบัญชีที่มีอยู่; ถ้า error ให้ดู Cloudflare Runtime Logs และรัน `npx prisma migrate status` |
 | บทบาททำงานถูกต้อง | login ทั้ง STUDENT และ ADMIN แล้วตรวจว่าเข้าได้เฉพาะหน้าที่ควรเข้า |
 | ฟีเจอร์รูปทำงาน | ทดสอบเช็กอิน/เช็กเอาท์ด้วยบัญชีทดสอบและตรวจว่ารูปขึ้น Cloudinary |
-| Cron ทำงาน | เรียก `/api/cron/expire-attendance-images` ด้วย Bearer secret ที่ถูกต้อง (หรือดูผลใน Cron logs ของ Vercel) และตรวจค่าที่ตอบกลับ `deleted`/`failed`/`hasMore` |
+| Cron ทำงาน | ดู Scheduled Trigger/Runtime Logs และตรวจค่าที่ตอบกลับ `deleted`/`failed`/`hasMore` |
 | รายงานถูกต้อง | เปิด `/admin/reports` และ `/admin/finance` เทียบกับข้อมูลที่ลงเวลาไว้ |
 
 > โปรเจกต์ไม่มี health-check endpoint เฉพาะ (`/api/health` ไม่มีในโค้ด) การตรวจสุขภาพระบบจึงต้องใช้หน้าแรก/การ login หรือเพิ่ม endpoint ใหม่ในอนาคต
@@ -866,7 +865,7 @@ npm run build
 | Mutation ตอบ `403 CSRF_REJECTED` | ไม่มี/ไม่ตรง header `Origin` | ดู header ที่ส่งไป | ส่ง request จาก origin เดียวกัน; ใน Postman ตั้ง `Origin` ให้ตรง host |
 | login ตอบ `429 RATE_LIMITED` | พยายามผิดครบ 10 ครั้งใน 15 นาที | ดู log/เวลาที่เริ่มพยายาม | รอให้หน้าต่าง 15 นาทีหมด แล้วตรวจข้อมูลบัญชีก่อนลองใหม่ (อย่า retry อัตโนมัติ) |
 | login สำเร็จแต่เข้าหน้าไม่ได้ | บัญชีถูกปิดใช้งาน, role ไม่ตรงกับหน้า, หรือ cookie ไม่ถูกส่ง | ตรวจ `isActive`, role และ cookie ในเบราว์เซอร์ | ให้ ADMIN เปิดใช้งาน/แก้ role; Production ต้องใช้ HTTPS เพราะ cookie ตั้ง `Secure` |
-| cron ตอบ `401 UNAUTHORIZED` | ไม่ได้ตั้ง `CRON_SECRET` หรือค่าไม่ตรง | ดูค่าใน secret manager และ header ที่ส่ง | ตั้ง/หมุน secret ให้ตรง (Vercel ส่งให้อัตโนมัติเมื่อตั้งค่าไว้) |
+| cron ตอบ `401 UNAUTHORIZED` | ไม่ได้ตั้ง `CRON_SECRET` หรือค่าไม่ตรง | ดูค่าใน Cloudflare Worker Secrets และ header ที่ส่ง | ตั้ง/หมุน secret ให้ตรง |
 | รูปไม่ถูกลบบน Cloudinary | cron ยังไม่รัน, `hasMore` เป็น `true` จากรอบก่อน, หรือ record เก่าไม่มี public ID | ดู response ของ cron (`deleted`, `failed`, `skippedWithoutPublicId`, `hasMore`) | รอรอบถัดไป; ถ้า `skippedWithoutPublicId` มีค่าให้ตรวจข้อมูลเดิมแยก |
 | Node เตือน `MODULE_TYPELESS_PACKAGE_JSON` ตอน `npm test` | import ไฟล์ `.ts` โดยไม่มี `"type": "module"` | ข้อความ warning ตอนรัน test | เป็นคำเตือนเท่านั้น; ถ้าจะแก้ให้เพิ่ม `"type": "module"` แล้วทดสอบผลกระทบทั้งโปรเจกต์ |
 | หน้า `/api-docs` ว่างเปล่า | CDN `unpkg.com` ถูกบล็อก หรือ `/api/openapi` อ่านไฟล์ไม่ได้ | เปิด `/api/openapi` ตรง ๆ | ตรวจเครือข่าย/ไฟล์ `documents/openapi.yaml` หรือใช้เครื่องมืออื่นอ่านสเปก |
@@ -936,7 +935,7 @@ Repository นี้ยังไม่มีไฟล์ `CONTRIBUTING.md` แ�
 
 - **License:** **ไม่พบไฟล์ `LICENSE` ใน repository** และ `package.json` กำหนด `"private": true` โดย `documents/openapi.yaml` ระบุ license เป็น `Proprietary` — จึงยังยืนยันไม่ได้ว่าโปรเจกต์เผยแพร่ภายใต้สัญญาอนุญาตใด หากต้องการเผยแพร่ควรกำหนด License ให้ชัดเจน (ห้ามถือว่าเป็น MIT โดยปริยาย)
 - **เจ้าของโครงการ:** ศูนย์การเรียนปัญญาภิวัฒน์ขอนแก่น (ตาม metadata และหน้าแรกของแอป)
-- **Third-party services:** PostgreSQL (ฐานข้อมูล), Cloudinary (จัดเก็บรูป), Vercel (hosting และ cron), และ CDN `unpkg.com` สำหรับ Swagger UI
+- **Third-party services:** Cloudflare Workers (hosting และ cron), PostgreSQL (ฐานข้อมูล), Cloudinary (จัดเก็บรูป), และ CDN `unpkg.com` สำหรับ Swagger UI
 - **Dependencies หลัก:** Next.js, React, Prisma ORM, Zod, Argon2, SheetJS (`xlsx`), Tailwind CSS — สิทธิ์การใช้งานเป็นไปตาม license ของแต่ละแพ็กเกจใน `package-lock.json`
 
 ---
@@ -948,7 +947,7 @@ Repository นี้ยังไม่มีไฟล์ `CONTRIBUTING.md` แ�
 | [`documents/openapi.yaml`](./documents/openapi.yaml) | OpenAPI 3.1 specification (source of truth ของ API contract) — เสิร์ฟที่ `/api/openapi` และแสดงผลที่ `/api-docs` |
 | [`documents/API.md`](./documents/API.md) | สรุป endpoint, สิทธิ์การเข้าถึง, error code, วิธีตั้งค่า Postman |
 | [`documents/API_DOCUMENTATION.md`](./documents/API_DOCUMENTATION.md) | รายละเอียดราย endpoint พร้อมผลการยิงทดสอบและข้อสังเกตจากโค้ด |
-| [`documents/image-retention.md`](./documents/image-retention.md) | นโยบายเก็บ/ลบรูป 7 วัน, ข้อจำกัดของ Vercel Cron, และค่า `skippedWithoutPublicId` |
+| [`documents/image-retention.md`](./documents/image-retention.md) | นโยบายเก็บ/ลบรูป 7 วัน, Cloudflare Scheduled Trigger, และค่า `skippedWithoutPublicId` |
 | [`prisma/schema.prisma`](./prisma/schema.prisma) | Data model ทั้งหมด |
 | [`prisma/migrations/`](./prisma/migrations) | ประวัติ migration (SQL จริง) |
 | [`tests/api-logic.test.mjs`](./tests/api-logic.test.mjs) | Unit tests ของ logic และ validation |
