@@ -30,7 +30,7 @@ function AvatarIcon() {
 export async function SidebarUserCard() {
   const user = await getShellUser();
   return (
-    <div className="flex items-center gap-3 rounded-[14px] bg-[#f4f7fb] p-3.5">
+    <div className="shell-user-card flex items-center gap-3 rounded-[14px] bg-[#f4f7fb] p-3.5">
       <div
         aria-hidden="true"
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#dbe8ff] text-[#1750b8]"
@@ -52,7 +52,7 @@ export async function SidebarUserCard() {
 
 export function SidebarUserCardFallback() {
   return (
-    <div aria-hidden="true" className="flex animate-pulse items-center gap-3 rounded-[14px] bg-[#f4f7fb] p-3.5">
+    <div aria-hidden="true" className="shell-user-card flex animate-pulse items-center gap-3 rounded-[14px] bg-[#f4f7fb] p-3.5">
       <div className="h-10 w-10 shrink-0 rounded-full bg-[#e3e9f2]" />
       <div className="min-w-0 flex-1">
         <div className="h-3.5 w-3/4 rounded bg-[#e3e9f2]" />

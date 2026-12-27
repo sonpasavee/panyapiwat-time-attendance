@@ -83,7 +83,7 @@ production database.
   HTTP handler and provides a Cloudflare `scheduled()` handler for the image-
   retention endpoint. Its Dev trigger is `0 17 * * *` (17:00 UTC / midnight
   Thailand time). Production needs its own wrapper URL, Worker config, and
-  trigger before removing the Vercel deployment.
+  trigger before switching production traffic.
 - Run database migrations from a controlled environment with the production
   database URL; do not run Prisma migrations as part of every Worker request.
 

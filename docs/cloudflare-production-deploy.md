@@ -182,7 +182,7 @@ Build output directory: เว้นว่าง
 
 ## 7. Cron และงานเบื้องหลัง
 
-โปรเจกต์นี้มี Cron จริงใน [`vercel.json`](../vercel.json):
+โปรเจกต์นี้มี Cloudflare Scheduled Trigger ใน [`wrangler.jsonc`](../wrangler.jsonc):
 
 ```text
 Endpoint: /api/cron/expire-attendance-images
@@ -196,47 +196,15 @@ URL ของรูปออกจากฐานข้อมูล โดย en
 Authorization: Bearer <CRON_SECRET>
 ```
 
-ค่า cron ใน `vercel.json` จะไม่ถูกเรียกอัตโนมัติเมื่อย้ายมา Cloudflare Workers
-ดังนั้นต้องย้ายงานก่อนยกเลิก Vercel โดยมี 2 ทางเลือก:
-
-### ทางเลือก A: ใช้ External Scheduler (แนะนำสำหรับการย้ายครั้งแรก)
-
-ตั้ง scheduler ภายนอกให้เรียก:
-
-```text
-GET https://<production-domain>/api/cron/expire-attendance-images
-```
-
-ทุกวันเวลา `17:00 UTC` พร้อม header:
-
-```http
-Authorization: Bearer <ค่า CRON_SECRET ของ Production>
-```
-
-ตัว scheduler อาจเป็น GitHub Actions, cron-job.org หรือระบบ scheduler ที่ทีม
-ใช้อยู่แล้ว ต้องเก็บ `CRON_SECRET` เป็น secret และห้ามใส่ใน URL
-
-ก่อนยกเลิก Vercel ให้ทดสอบ endpoint ด้วยบัญชี Production และตรวจว่า:
-
-- ได้ HTTP 200
-- รูปเก่าถูกลบจาก Cloudinary
-- URL ในฐานข้อมูลถูกล้าง
-- Runtime Logs ไม่มีรายการ `Attendance image expiration job failed`
-
-### ทางเลือก B: ใช้ Cloudflare Scheduled Trigger
-
-ต้องเพิ่ม `scheduled()` handler ให้ Worker แล้วเรียกงาน
-`expireAttendanceImages()` โดยตรง จากนั้นตั้ง Cron Trigger เป็น:
+Worker มี `scheduled()` handler อยู่แล้ว และเรียก cron route ภายใน Worker ด้วย
+`CRON_SECRET` จาก encrypted secret โดยตรง จากนั้นตั้ง Cron Trigger เป็น:
 
 ```text
 0 17 * * *
 ```
 
-วิธีนี้ไม่ต้องเรียก HTTP endpoint แต่ต้องปรับ Worker entrypoint/OpenNext และ
-ทดสอบแยกต่างหาก จึงควรทำเป็นงานถัดไปหลัง Production HTTP deployment ทำงานแล้ว
-
-อย่ายกเลิก Vercel Cron จนกว่าจะยืนยันว่า Scheduler ใหม่ทำงานสำเร็จอย่างน้อย
-หนึ่งรอบ
+หลัง deploy ให้ตรวจว่า Trigger ทำงานสำเร็จอย่างน้อยหนึ่งรอบ และตรวจผลลัพธ์
+`deleted`/`failed`/`hasMore` ใน Runtime Logs ก่อนเปิดใช้งาน production traffic
 
 ## 8. แนวทางหลัง Production เปิดใช้
 

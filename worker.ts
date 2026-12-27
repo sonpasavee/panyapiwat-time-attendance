@@ -11,8 +11,7 @@ type WorkerEnv = Record<string, unknown> & {
   CRON_SECRET?: string;
 };
 
-const CRON_URL =
-  "https://pat-kk-dev.pat-kk.workers.dev/api/cron/expire-attendance-images";
+const CRON_URL = "https://internal/api/cron/expire-attendance-images";
 
 const worker = {
   fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext) {
@@ -25,7 +24,7 @@ const worker = {
     ctx: ExecutionContext,
   ) {
     if (!env.CRON_SECRET) {
-      console.error("Dev cron skipped: CRON_SECRET is not configured");
+      console.error("Cron skipped: CRON_SECRET is not configured");
       return;
     }
 
@@ -39,7 +38,7 @@ const worker = {
     );
 
     const body = await response.text();
-    console.log("Dev attendance image cron completed", {
+    console.log("Attendance image cron completed", {
       status: response.status,
       body: body.slice(0, 1000),
     });

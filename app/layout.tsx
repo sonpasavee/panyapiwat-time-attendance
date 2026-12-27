@@ -1,10 +1,18 @@
 import type { Metadata } from "next";
-import { Prompt } from "next/font/google";
+import { IBM_Plex_Sans_Thai, Inter } from "next/font/google";
 import "./globals.css";
 
-const prompt = Prompt({
-  subsets: ["thai", "latin"],
-  weight: ["400", "500", "600", "700"],
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  weight: ["400", "500", "600"],
+  display: "swap",
+});
+
+const plexThai = IBM_Plex_Sans_Thai({
+  subsets: ["thai"],
+  variable: "--font-plex-thai",
+  weight: ["400", "500", "600"],
   display: "swap",
 });
 
@@ -20,8 +28,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="th" data-scroll-behavior="smooth">
-      <body className={prompt.className}>{children}</body>
+    <html lang="th" data-scroll-behavior="smooth" className={`${inter.variable} ${plexThai.variable}`}>
+      <body>{children}</body>
     </html>
   );
 }

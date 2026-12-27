@@ -460,3 +460,131 @@
     padding: 14px 16px 18px;
   }
 }
+
+/* Final dashboard tokens for step 5. Existing finance views and filters stay intact. */
+.fin-head h1 {
+  color: #111827;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.fin-head p {
+  margin-top: 4px;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.fin-head-actions { gap: 12px; }
+
+.fin-view,
+.fin-monthnav {
+  border: 1px solid #e8eaee;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.fin-view a {
+  min-height: 40px;
+  border-radius: 4px;
+  color: #6b7280;
+}
+
+.fin-view a[aria-current="page"] {
+  background: #0066d6;
+  color: #fff;
+  box-shadow: none;
+}
+
+.fin-monthnav { padding: 4px; }
+.fin-monthnav a,
+.fin-monthnav span[aria-disabled="true"] {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  border-radius: 4px;
+}
+
+.fin-monthnav span { min-width: 110px; color: #111827; }
+
+.fin-stats {
+  grid-template-columns: repeat(auto-fit, minmax(188px, 1fr));
+  gap: 16px;
+}
+
+.fin-stat {
+  min-width: 0;
+  gap: 12px;
+  padding: 24px;
+  border-color: #e8eaee;
+  border-radius: 6px;
+}
+
+.fin-stat-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+}
+
+.fin-stat-label,
+.fin-stat-sub { color: #6b7280; }
+.fin-stat-value { color: #111827; font-size: 20px; font-weight: 600; }
+
+.fin-filter,
+.fin-table-card {
+  border-color: #e8eaee;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+.fin-filter { padding: 16px; }
+.fin-filter .input { border-color: #d1d5db; border-radius: 4px; }
+.fin-filter > .btn { min-height: 40px; border-radius: 6px; }
+
+.fin-table-card .tbl th {
+  color: #374151;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.fin-table-card .tbl td {
+  min-height: 56px;
+  color: #374151;
+}
+
+.fin-shopchip {
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+.fin-incomplete {
+  background: #fff8e6;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+}
+
+@media (min-width: 1024px) {
+  .fin-filter { padding: 20px; }
+}
+
+@media (max-width: 1023px) {
+  .fin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .fin-head h1 { font-size: 20px; }
+  .fin-stats { grid-template-columns: 1fr; gap: 12px; }
+  .fin-stat { padding: 16px; }
+  .fin-filter { padding: 16px; }
+  .fin-view a { min-height: 44px; }
+}
+
+@media (pointer: coarse) {
+  .fin-head-actions a,
+  .fin-head-actions button,
+  .fin-filter button,
+  .fin-filter input,
+  .fin-filter select { min-height: 44px; }
+}
