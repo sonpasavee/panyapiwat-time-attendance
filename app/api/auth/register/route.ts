@@ -1,12 +1,6 @@
 
-import { ApiError, handleError } from "@/lib/api";
+import { registerController } from "@/controllers/auth.controller";
 
-export async function POST() {
-  return handleError(
-    new ApiError(
-      410,
-      "Student self-registration is disabled",
-      "REGISTRATION_DISABLED",
-    ),
-  );
+export function POST() {
+  return registerController();
 }

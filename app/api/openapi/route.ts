@@ -1,16 +1,5 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
+import { getOpenApiSpecificationController } from "@/controllers/openapi.controller";
 
-export async function GET() {
-  const specification = await readFile(
-    path.join(process.cwd(), "documents", "openapi.yaml"),
-    "utf8",
-  );
-
-  return new Response(specification, {
-    headers: {
-      "Content-Type": "application/yaml; charset=utf-8",
-      "Cache-Control": "public, max-age=3600",
-    },
-  });
+export function GET() {
+  return getOpenApiSpecificationController();
 }

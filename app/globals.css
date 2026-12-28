@@ -409,6 +409,26 @@ button,
   overscroll-behavior-x: contain;
 }
 
+/* Keep native select indicators consistent and inset from the right edge. */
+select:not([multiple]) {
+  box-sizing: border-box;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23374151' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 16px center !important;
+  background-size: 16px 16px !important;
+  padding-right: 42px !important;
+}
+
+/* Remove legacy decorative arrows now supplied by the shared select style. */
+.users-select-wrap::after,
+.terms-year-chevron,
+.terms-term-pickers > div::after,
+.student-term-picker svg {
+  display: none;
+}
+
 @media (max-width: 768px) {
   .loading-page {
     min-height: min(50vh, 360px);

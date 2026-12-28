@@ -1,12 +1,6 @@
-import { handleError, json, requireSameOrigin } from "@/lib/api";
-import { logoutUser } from "@/services/auth.service";
+import type { NextRequest } from "next/server";
+import { logoutController } from "@/controllers/auth.controller";
 
-export async function POST(request: Request) {
-  try {
-    requireSameOrigin(request);
-    await logoutUser();
-    return json({ success: true });
-  } catch (error) {
-    return handleError(error);
-  }
+export function POST(request: NextRequest) {
+  return logoutController(request);
 }
