@@ -123,7 +123,7 @@
 
 **ปัญหา:** ถ้าไม่เห็นข้อมูล อาจยังไม่มีการลงเวลา/การลา หรือผู้ดูแลยังไม่ได้ตั้งภาคเรียน/เพิ่มบัญชีเข้าภาคเรียน ให้ติดต่อผู้ดูแล
 
-<img width="2844" height="1406" alt="image" src="https://github.com/user-attachments/assets/a843305f-8452-4187-bf98-263b867654ce" />
+<img width="2836" height="1410" alt="image" src="https://github.com/user-attachments/assets/6c59c655-8f1c-4da5-8c28-5ec01c91f24b" />
 
 > - หน้า: แดชบอร์ด `/student`
 > - วิธีไปถึง: ล็อกอินด้วยบทบาทนักศึกษา
