@@ -96,6 +96,307 @@
 .terms-create-trigger>span{font-size:21px;font-weight:400}
 @media(max-width:560px){.terms-existing-heading{align-items:flex-start;flex-direction:column;gap:4px}.terms-existing .terms-setting{padding:17px}.terms-existing .terms-date-fields{grid-template-columns:1fr 1fr;gap:8px}.terms-existing .terms-date-fields input{height:48px;min-height:48px;padding:0 8px;font-size:12px}.terms-existing .terms-setting-heading strong{font-size:15px}.terms-enable-toggle{font-size:13px}}
 
+/* Unified academic-term workflow */
+.terms-page {
+  display: grid;
+  min-width: 0;
+  gap: 18px;
+}
+
+.terms-header {
+  align-items: center;
+  margin: 0;
+}
+
+.terms-header h1 { margin: 0; }
+
+.terms-header-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.terms-main-card {
+  min-width: 0;
+  overflow: hidden;
+  padding: 18px 20px;
+  border: 1px solid #e3e9f2;
+  border-radius: 15px;
+  background: #fff;
+}
+
+.terms-settings-board { display: block; min-width: 0; }
+.terms-term-list { padding: 0; }
+.terms-term-list .terms-settings-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.terms-term-list .terms-setting-summary {
+  border: 1px solid #e3e9f2;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.terms-term-list .terms-setting-summary.selected {
+  border: 2px solid #1d63d8;
+  background: #fff;
+}
+
+.terms-term-summary {
+  min-height: 76px;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.terms-term-summary .terms-setting-title > strong { color: #0f1f3a; font-size: 16px; }
+.terms-term-summary .terms-setting-title > small { white-space: normal; }
+
+.terms-term-detail {
+  margin-top: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.terms-term-detail > .terms-setting-detail {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.terms-workflow { min-width: 0; }
+
+.terms-workflow-step {
+  min-width: 0;
+  padding: 20px 0;
+  border-top: 1px solid #e3e9f2;
+}
+
+.terms-step-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.terms-step-heading h3 {
+  min-width: 0;
+  margin: 0;
+  color: #0f1f3a;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.terms-step-number {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #1d63d8;
+  border-radius: 50%;
+  color: #1d63d8;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.terms-step-number.complete {
+  border-color: #16835b;
+  background: #16835b;
+  color: #fff;
+}
+
+.terms-step-heading .terms-active-badge { margin-left: auto; }
+
+.terms-term-detail .terms-date-fields {
+  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+  margin: 0;
+}
+
+.terms-term-detail .terms-date-fields label {
+  margin-bottom: 6px;
+  color: #5b6b82;
+  font-size: 12px;
+}
+
+.terms-term-detail .terms-date-fields input {
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  border: 1px solid #cbd5e3;
+  border-radius: 9px;
+  font-size: 14px;
+}
+
+.terms-term-detail .terms-date-arrow { align-self: center; margin-bottom: 2px; }
+
+.terms-save-dates-button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #cbd5e3;
+  border-radius: 9px;
+  background: #fff;
+  color: #0f1f3a;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.terms-save-dates-button:disabled { opacity: .55; cursor: not-allowed; }
+
+.terms-term-detail .terms-date-range {
+  display: flex;
+  min-height: 0;
+  justify-content: flex-start;
+  gap: 5px;
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.terms-term-detail .terms-date-range strong,
+.terms-term-detail .terms-date-range span { color: #5b6b82; font-size: 12px; }
+.terms-term-detail .terms-date-range span { color: #0f1f3a; font-weight: 700; }
+.terms-term-detail .terms-workflow-step > .terms-muted { margin: 8px 0 0; font-size: 12px; }
+
+.terms-enrollment-progress {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fff5e6;
+}
+
+.terms-enrollment-progress > div:first-child { display: grid; min-width: 0; gap: 3px; }
+.terms-enrollment-progress strong { color: #9a4b00; font-size: 14px; }
+.terms-enrollment-progress small { color: #68758a; font-size: 12px; }
+.terms-enrollment-progress.complete { background: #eaf7ef; }
+.terms-enrollment-progress.complete strong { color: #16835b; }
+
+.terms-enrollment-entry { display: grid; justify-items: end; gap: 4px; }
+.terms-enrollment-entry .terms-primary { min-height: 44px; padding: 0 16px; border-radius: 9px; font-size: 13px; }
+.terms-enrollment-entry small { color: #68758a; font-size: 11px; }
+
+.terms-activation-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.terms-activation-row p { min-width: 0; margin: 0; color: #5b6b82; font-size: 13px; line-height: 1.5; }
+.terms-activation-row .terms-activate-button,
+.terms-activation-row .terms-deactivate-button { flex: none; min-height: 44px; border-radius: 9px; font: inherit; font-size: 13px; }
+.terms-activation-row .terms-activate-button { padding: 0 16px; }
+.terms-activation-row .terms-activate-button { border: 1px solid #cbd5e3; background: #fff; color: #0f1f3a; }
+.terms-activation-row .terms-activate-button:not(:disabled):hover { background: #f4f7fb; }
+
+.terms-enrollment-backdrop { z-index: 100; }
+
+.terms-enrollment-dialog {
+  position: relative;
+  display: flex;
+  width: min(1080px, 100%);
+  max-height: min(900px, calc(100dvh - 40px));
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #e3e9f2;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.terms-enrollment-close {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 12px;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 8px;
+  background: #f4f7fb;
+  color: #32435c;
+  font-size: 25px;
+  cursor: pointer;
+}
+
+.terms-enrollment-dialog .terms-roster-head { flex: none; padding: 18px 56px 12px 20px; }
+.terms-enrollment-dialog .terms-roster-head p { margin-bottom: 0; }
+.terms-enrollment-dialog .terms-term-picker-wrap { margin-top: 12px; }
+.terms-enrollment-dialog .terms-term-pickers { padding: 0; border: 0; background: transparent; }
+.terms-enrollment-dialog .terms-transfer-form { display: flex; min-height: 0; flex: 1; flex-direction: column; padding: 0 20px 16px; }
+.terms-enrollment-dialog .terms-toolbar { align-items: flex-start; flex-wrap: wrap; }
+.terms-enrollment-dialog .terms-search { min-width: min(100%, 280px); }
+.terms-enrollment-dialog .terms-table-wrap { min-height: 130px; flex: 1; max-height: 48vh; overflow: auto; }
+.terms-enrollment-dialog .terms-table { min-width: 720px; }
+.terms-enrollment-dialog .terms-transfer-footer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.terms-enrollment-dialog .terms-transfer-footer > div { min-width: 0; }
+.terms-enrollment-dialog .terms-transfer-footer .terms-primary { min-height: 44px; border-radius: 9px; }
+
+.terms-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; color: #5b6b82; font-size: 12px; }
+.terms-pagination > div { display: flex; align-items: center; gap: 10px; }
+.terms-pagination button { min-height: 34px; padding: 0 10px; border: 1px solid #cbd5e3; border-radius: 8px; background: #fff; color: #1750b8; font: inherit; cursor: pointer; }
+.terms-pagination button:disabled { opacity: .5; cursor: not-allowed; }
+
+@media (max-width: 760px) {
+  .terms-header { align-items: stretch; flex-direction: column; }
+  .terms-header-actions { justify-content: flex-start; }
+  .terms-main-card { padding: 14px; }
+  .terms-term-list .terms-settings-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .terms-term-detail { margin-top: 12px; }
+  .terms-term-detail .terms-date-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .terms-term-detail .terms-date-arrow { display: none; }
+  .terms-save-dates-button { grid-column: 1 / -1; }
+  .terms-enrollment-progress { align-items: flex-start; flex-direction: column; }
+  .terms-enrollment-entry { width: 100%; justify-items: stretch; }
+  .terms-enrollment-entry .terms-primary { width: 100%; }
+  .terms-enrollment-dialog { max-height: calc(100dvh - 20px); border-radius: 12px; }
+  .terms-enrollment-dialog .terms-table-wrap { max-height: 42vh; }
+}
+
+@media (max-width: 560px) {
+  .terms-page { gap: 14px; padding-right: 12px; padding-left: 12px; }
+  .terms-enrollment-backdrop { padding: 0; }
+  .terms-header-actions { align-items: stretch; flex-direction: column; }
+  .terms-header-actions .terms-year-control,
+  .terms-header-actions .terms-year-label,
+  .terms-header-actions .terms-create-control,
+  .terms-header-actions .terms-create-trigger { width: 100%; }
+  .terms-main-card { padding: 10px; }
+  .terms-term-list .terms-settings-list { grid-template-columns: minmax(0, 1fr); }
+  .terms-workflow-step { padding: 16px 0; }
+  .terms-step-heading h3 { font-size: 14px; }
+  .terms-activation-row { align-items: stretch; flex-direction: column; }
+  .terms-activation-row .terms-activate-button,
+  .terms-activation-row .terms-deactivate-button { width: 100%; }
+  .terms-enrollment-dialog { width: 100%; max-height: 100dvh; border-radius: 0; }
+  .terms-enrollment-dialog .terms-roster-head { padding-right: 54px; }
+  .terms-enrollment-dialog .terms-term-pickers { grid-template-columns: minmax(0, 1fr); }
+  .terms-enrollment-dialog .terms-arrow { display: none; }
+  .terms-enrollment-dialog .terms-transfer-form { padding-right: 12px; padding-left: 12px; }
+  .terms-enrollment-dialog .terms-transfer-footer { grid-template-columns: minmax(0, 1fr); }
+  .terms-enrollment-dialog .terms-transfer-footer > .terms-confirm-cancel { min-height: 42px; }
+  .terms-pagination { align-items: flex-start; flex-direction: column; }
+  .terms-pagination > div { width: 100%; justify-content: space-between; }
+}
+
 .terms-modal-backdrop{position:fixed;z-index:100;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(15,31,58,.58)}
 .terms-confirm-modal{box-sizing:border-box;width:min(504px,100%);max-height:calc(100vh - 40px);overflow-y:auto;padding:25px 26px 22px;border:1px solid #e3e9f2;border-radius:20px;background:#fff;box-shadow:0 20px 60px rgba(15,31,58,.2)}
 .terms-confirm-heading{display:grid;grid-template-columns:46px minmax(0,1fr);align-items:start;gap:13px}
@@ -874,4 +1175,114 @@
   .terms-term-detail {
     padding-top: 16px;
   }
+}
+
+/* Final overrides for the single-card term workflow. */
+.terms-page { display: grid; min-width: 0; gap: 18px; }
+.terms-header { align-items: center; margin: 0; }
+.terms-header h1 { margin: 0; }
+.terms-header-actions { display: flex; min-width: 0; align-items: center; justify-content: flex-end; gap: 10px; }
+.terms-header-actions .terms-year-label select { border-radius: 0; background: #fff; }
+.terms-main-card { min-width: 0; overflow: hidden; padding: 18px 20px; border: 1px solid #e3e9f2; border-radius: 15px; background: #fff; }
+.terms-settings-board { display: block; min-width: 0; }
+.terms-term-list { padding: 0; }
+.terms-term-list .terms-settings-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.terms-term-list .terms-setting-summary { border: 1px solid #e3e9f2; border-radius: 12px; background: #fff; }
+.terms-term-list .terms-setting-summary.selected { border: 2px solid #1d63d8; background: #fff; }
+.terms-term-summary { min-height: 76px; padding: 12px 14px; border-radius: 10px; }
+.terms-term-summary .terms-setting-title > strong { color: #0f1f3a; font-size: 16px; }
+.terms-term-summary .terms-setting-title > small { white-space: normal; }
+.terms-term-detail { margin-top: 14px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.terms-term-detail > .terms-setting-detail { display: block; padding: 0; border: 0; background: transparent; }
+.terms-workflow { min-width: 0; }
+.terms-workflow-step { min-width: 0; padding: 20px 0; border-top: 1px solid #e3e9f2; }
+.terms-step-heading { display: flex; min-width: 0; align-items: center; gap: 12px; margin-bottom: 14px; }
+.terms-step-heading h3 { min-width: 0; margin: 0; color: #0f1f3a; font-size: 16px; font-weight: 700; }
+.terms-step-number { display: inline-flex; width: 28px; height: 28px; flex: none; align-items: center; justify-content: center; border: 2px solid #1d63d8; border-radius: 50%; color: #1d63d8; font-size: 14px; font-weight: 700; }
+.terms-step-number.complete { border-color: #16835b; background: #16835b; color: #fff; }
+.terms-step-heading .terms-active-badge { margin-left: auto; }
+.terms-term-detail .terms-date-fields { grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr) auto; align-items: end; gap: 10px; margin: 0; }
+.terms-term-detail .terms-date-fields label { margin-bottom: 6px; color: #5b6b82; font-size: 12px; }
+.terms-term-detail .terms-date-fields input { width: 100%; height: 44px; min-height: 44px; border: 1px solid #cbd5e3; border-radius: 9px; font-size: 14px; }
+.terms-term-detail .terms-date-arrow { align-self: center; margin-bottom: 2px; }
+.terms-save-dates-button { min-height: 44px; padding: 0 16px; border: 1px solid #cbd5e3; border-radius: 9px; background: #fff; color: #0f1f3a; font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.terms-save-dates-button:disabled { opacity: .55; cursor: not-allowed; }
+.terms-term-detail .terms-date-range { display: flex; min-height: 0; justify-content: flex-start; gap: 5px; margin: 10px 0 0; padding: 0; border: 0; background: transparent; }
+.terms-term-detail .terms-date-range strong,
+.terms-term-detail .terms-date-range span { color: #5b6b82; font-size: 12px; }
+.terms-term-detail .terms-date-range span { color: #0f1f3a; font-weight: 700; }
+.terms-term-detail .terms-workflow-step > .terms-muted { margin: 8px 0 0; font-size: 12px; }
+.terms-enrollment-progress { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border-radius: 10px; background: #fff5e6; }
+.terms-enrollment-progress > div:first-child { display: grid; min-width: 0; gap: 3px; }
+.terms-enrollment-progress strong { color: #9a4b00; font-size: 14px; }
+.terms-enrollment-progress small { color: #68758a; font-size: 12px; }
+.terms-enrollment-progress.complete { background: #eaf7ef; }
+.terms-enrollment-progress.complete strong { color: #16835b; }
+.terms-enrollment-entry { display: grid; justify-items: end; gap: 4px; }
+.terms-enrollment-entry .terms-primary { min-height: 44px; padding: 0 16px; border-radius: 9px; font-size: 13px; }
+.terms-enrollment-entry small { color: #68758a; font-size: 11px; }
+.terms-activation-row { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+.terms-activation-row p { min-width: 0; margin: 0; color: #5b6b82; font-size: 13px; line-height: 1.5; }
+.terms-activation-row .terms-activate-button,
+.terms-activation-row .terms-deactivate-button { min-height: 44px; flex: none; border-radius: 9px; font: inherit; font-size: 13px; }
+.terms-activation-row .terms-activate-button { width: auto; min-width: 140px; padding: 0 16px; }
+.terms-enrollment-dialog { position: relative; display: flex; width: min(1080px, 100%); max-height: min(900px, calc(100dvh - 40px)); min-height: 0; flex-direction: column; overflow: hidden; border: 1px solid #e3e9f2; border-radius: 16px; background: #fff; }
+.terms-enrollment-close { position: absolute; z-index: 3; top: 10px; right: 12px; width: 38px; height: 38px; border: 0; border-radius: 8px; background: #f4f7fb; color: #32435c; font-size: 25px; cursor: pointer; }
+.terms-enrollment-dialog .terms-roster-head { flex: none; padding: 18px 56px 12px 20px; }
+.terms-enrollment-dialog .terms-roster-head p { margin-bottom: 0; }
+.terms-enrollment-dialog .terms-term-picker-wrap { margin-top: 12px; }
+.terms-enrollment-dialog .terms-term-pickers { padding: 0; border: 0; background: transparent; }
+.terms-enrollment-dialog .terms-transfer-form { display: flex; min-height: 0; flex: 1; flex-direction: column; padding: 0 20px 16px; }
+.terms-enrollment-dialog .terms-toolbar { align-items: flex-start; flex-wrap: wrap; }
+.terms-enrollment-dialog .terms-search { min-width: min(100%, 280px); }
+.terms-enrollment-dialog .terms-table-wrap { min-height: 130px; flex: 1; max-height: 48vh; overflow: auto; }
+.terms-enrollment-dialog .terms-table { min-width: 720px; }
+.terms-enrollment-dialog .terms-transfer-footer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.terms-enrollment-dialog .terms-transfer-footer > div { min-width: 0; }
+.terms-enrollment-dialog .terms-transfer-footer .terms-primary { min-height: 44px; border-radius: 9px; }
+.terms-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; color: #5b6b82; font-size: 12px; }
+.terms-pagination > div { display: flex; align-items: center; gap: 10px; }
+.terms-pagination button { min-height: 34px; padding: 0 10px; border: 1px solid #cbd5e3; border-radius: 8px; background: #fff; color: #1750b8; font: inherit; cursor: pointer; }
+.terms-pagination button:disabled { opacity: .5; cursor: not-allowed; }
+
+@media (max-width: 760px) {
+  .terms-header { align-items: stretch; flex-direction: column; }
+  .terms-header-actions { justify-content: flex-start; }
+  .terms-main-card { padding: 14px; }
+  .terms-term-list .terms-settings-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .terms-term-detail { margin-top: 12px; }
+  .terms-term-detail .terms-date-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .terms-term-detail .terms-date-arrow { display: none; }
+  .terms-save-dates-button { grid-column: 1 / -1; }
+  .terms-enrollment-progress { align-items: flex-start; flex-direction: column; }
+  .terms-enrollment-entry { width: 100%; justify-items: stretch; }
+  .terms-enrollment-entry .terms-primary { width: 100%; }
+  .terms-enrollment-dialog { max-height: calc(100dvh - 20px); border-radius: 12px; }
+  .terms-enrollment-dialog .terms-table-wrap { max-height: 42vh; }
+}
+
+@media (max-width: 560px) {
+  .terms-page { gap: 14px; padding-right: 12px; padding-left: 12px; }
+  .terms-enrollment-backdrop { padding: 0; }
+  .terms-header-actions { align-items: stretch; flex-direction: column; }
+  .terms-header-actions .terms-year-control,
+  .terms-header-actions .terms-year-label,
+  .terms-header-actions .terms-create-control,
+  .terms-header-actions .terms-create-trigger { width: 100%; }
+  .terms-main-card { padding: 10px; }
+  .terms-term-list .terms-settings-list { grid-template-columns: minmax(0, 1fr); }
+  .terms-workflow-step { padding: 16px 0; }
+  .terms-step-heading h3 { font-size: 14px; }
+  .terms-activation-row { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  .terms-activation-row .terms-activate-button,
+  .terms-activation-row .terms-deactivate-button { width: 100%; }
+  .terms-enrollment-dialog { width: 100%; max-height: 100dvh; border-radius: 0; }
+  .terms-enrollment-dialog .terms-roster-head { padding-right: 54px; }
+  .terms-enrollment-dialog .terms-term-pickers { grid-template-columns: minmax(0, 1fr); }
+  .terms-enrollment-dialog .terms-arrow { display: none; }
+  .terms-enrollment-dialog .terms-transfer-form { padding-right: 12px; padding-left: 12px; }
+  .terms-enrollment-dialog .terms-transfer-footer { grid-template-columns: minmax(0, 1fr); }
+  .terms-enrollment-dialog .terms-transfer-footer > .terms-confirm-cancel { min-height: 42px; }
+  .terms-pagination { align-items: flex-start; flex-direction: column; }
+  .terms-pagination > div { width: 100%; justify-content: space-between; }
 }

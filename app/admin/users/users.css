@@ -684,10 +684,26 @@
   display: flex;
   min-height: 46px;
   align-items: stretch;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 12px;
   padding: 0 12px;
   border-bottom: 1px solid #e3e9f2;
+}
+
+.users-filter-title-row {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 24px;
+}
+
+.users-filter-title-row h2 {
+  margin: 0;
+  color: #0f1f3a;
+  font-size: 18px;
+  font-weight: 700;
 }
 
 .users-enrollment-tabs {
@@ -761,16 +777,16 @@
 
 .users-term-control .users-shop {
   flex:none;
-  width: 150px;
+  width: 200px;
   min-width: 0;
 }
 
 .users-term-control .users-select {
-  min-height: 34px;
-  padding-left: 9px;
-  border-color: #e3e9f2;
-  border-radius: 8px;
-  font-size: 10px;
+  min-height: 44px;
+  padding: 0 34px 0 14px;
+  border-color: #b9c7dc;
+  border-radius: 10px;
+  font-size: 14px;
 }
 
 .users-term-control .users-select-wrap::after {
@@ -826,11 +842,22 @@
 }
 
 @media (max-width: 640px) {
+  .users-filter-title-row {
+    min-height: 58px;
+    padding: 0 12px;
+  }
+  .users-filter-title-row h2 {
+    font-size: 16px;
+  }
+  .users-filter-title-row .users-term-control {
+    flex: 0 1 190px;
+  }
+  .users-filter-title-row .users-term-control .users-select {
+    min-height: 40px;
+    font-size: 12px;
+  }
   .users-filter-top {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 0;
-    padding: 0 10px 9px;
+    padding: 0 10px;
   }
   .users-enrollment-tabs {
     width: 100%;
@@ -840,13 +867,6 @@
   .users-enrollment-tabs button {
     min-width: 0;
     font-size: 10px;
-  }
-  .users-term-control {
-    width: 100%;
-    justify-content: flex-end;
-  }
-  .users-term-control .users-shop {
-    width: min(190px,70%);
   }
   .users-filter-controls {
     grid-template-columns: repeat(2,minmax(0,1fr));
@@ -1637,4 +1657,186 @@
   .users-filter-panel input,
   .users-edit-btn,
   .users-close { min-height: 44px; }
+}
+
+/* Student roster filters: three rows, without the legacy filled chip treatment. */
+.users-filter-panel {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+}
+
+.users-filter-title-row {
+  min-height: 64px;
+  padding: 10px 24px;
+}
+
+.users-filter-title-row .users-term-control {
+  width: min(100%, 200px);
+}
+
+.users-filter-title-row .users-term-control .users-select {
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.users-filter-top {
+  min-height: 48px;
+  padding: 0 24px;
+  border-bottom: 1px solid #e3e9f2;
+}
+
+.users-enrollment-tabs {
+  gap: 28px;
+  background: transparent;
+}
+
+.users-enrollment-tabs button {
+  min-height: 48px;
+  padding: 0 4px;
+  font-size: 14px;
+}
+
+.users-enrollment-tabs button.active {
+  background: transparent;
+  color: #1750b8;
+}
+
+.users-enrollment-tabs button.active::after {
+  height: 3px;
+}
+
+.users-enrollment-tabs small {
+  min-width: 28px;
+  height: 24px;
+  border-radius: 12px;
+  font-size: 12px;
+}
+
+.users-filter-controls {
+  grid-template-columns: minmax(220px, 1fr) repeat(4, minmax(112px, 1fr));
+  gap: 12px;
+  padding: 16px 24px 20px;
+}
+
+.users-dropdown-filters {
+  display: contents;
+}
+
+.users-filter-controls .users-search .input,
+.users-filter-controls .users-select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #b9c7dc;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.users-filter-controls .users-search .input {
+  padding-left: 44px;
+}
+
+.users-filter-controls .users-select {
+  padding-right: 42px;
+}
+
+.users-filter-controls .users-select-wrap::after {
+  right: 16px;
+}
+
+.users-mobile-filter-toggle {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .users-filter-controls {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .users-filter-controls .users-search {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 760px) and (min-width: 641px) {
+  .users-filter-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .users-filter-title-row {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px 16px 12px;
+  }
+
+  .users-filter-title-row h2 {
+    font-size: 18px;
+  }
+
+  .users-filter-title-row .users-term-control {
+    width: 100%;
+    flex: auto;
+  }
+
+  .users-filter-top {
+    padding: 0 16px;
+  }
+
+  .users-enrollment-tabs {
+    justify-content: flex-start;
+    gap: 20px;
+  }
+
+  .users-enrollment-tabs button {
+    font-size: 12px;
+  }
+
+  .users-filter-controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 12px 16px 16px;
+  }
+
+  .users-filter-controls .users-search {
+    grid-column: auto;
+  }
+
+  .users-mobile-filter-toggle {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 12px;
+    border: 1px solid #b9c7dc;
+    border-radius: 10px;
+    background: #fff;
+    color: inherit;
+    white-space: nowrap;
+    font: inherit;
+    font-size: 13px;
+  }
+
+  .users-filter-controls:not(.filters-expanded) .users-dropdown-filters .users-shop {
+    display: none;
+  }
+
+  .users-filter-controls.filters-expanded {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .users-filter-controls.filters-expanded .users-dropdown-filters .users-shop {
+    display: block;
+  }
+
+  .users-filter-controls.filters-expanded .users-mobile-filter-toggle {
+    grid-row: 2;
+  }
+
+  .users-filter-controls.filters-expanded .users-dropdown-filters {
+    display: contents;
+  }
 }

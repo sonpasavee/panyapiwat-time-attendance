@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { ReactNode } from "react";
 
 export type TermSetting = {
   id: string;
@@ -20,7 +21,7 @@ function formatTermRange(startDate: string, endDate: string) {
   const format = (value: string) => new Intl.DateTimeFormat("th-TH", {
     weekday: "long", day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
   }).format(new Date(`${value}T00:00:00.000Z`));
-  const days = Math.floor((Date.parse(`${endDate}T00:00:00.000Z`) - Date.parse(`${startDate}T00:00:00.000Z`)) / 86_400_000);
+  const days = Math.floor((Date.parse(`${endDate}T00:00:00.000Z`) - Date.parse(`${startDate}T00:00:00.000Z`)) / 86_400_000) + 1;
   return { label: `${format(startDate)} – ${format(endDate)}`, days };
 }
 
@@ -29,11 +30,21 @@ function TermControls({
   compact = false,
   selected = false,
   onSelect,
+  studentCount = 0,
+  enrolledCount = 0,
+  eligibleCount = 0,
+  enrollment,
+  activeTermLabel,
 }: {
   term: TermSetting;
   compact?: boolean;
   selected?: boolean;
   onSelect?: () => void;
+  studentCount?: number;
+  enrolledCount?: number;
+  eligibleCount?: number;
+  enrollment?: ReactNode;
+  activeTermLabel?: string;
 }) {
   const router = useRouter();
   const [startDate, setStartDate] = useState(term.startDate ?? "");
@@ -61,9 +72,9 @@ function TermControls({
       <li className={`terms-setting terms-setting-summary${selected ? " selected" : ""}`}>
         <button type="button" className="terms-term-summary" onClick={onSelect} aria-pressed={selected}>
           <span className="terms-setting-title">
-            <span>ปีการศึกษา {term.academicYear}</span>
-            <strong>{termLabel(term)}</strong>
+            <strong>เทอม {term.semester}/{term.academicYear}</strong>
             <small>{term.startDate && term.endDate ? `${formatTermDate(term.startDate)} – ${formatTermDate(term.endDate)}` : "ยังไม่ได้กำหนดช่วงวันที่"}</small>
+            <small>{studentCount} คน</small>
           </span>
           {term.isActive ? <span className="terms-active-badge">กำลังใช้งาน</span> : <span className="terms-badge">ยังไม่เปิดใช้</span>}
         </button>
@@ -76,6 +87,14 @@ function TermControls({
     if (!hasUnsavedDates) return true;
     setError("");
     setMessage("");
+    if (!startDate || !endDate) {
+      setError("กรุณาระบุวันเริ่มและวันสิ้นสุดเทอม");
+      return false;
+    }
+    if (startDate > endDate) {
+      setError("วันเริ่มเทอมต้องไม่อยู่หลังวันสิ้นสุดเทอม");
+      return false;
+    }
     setIsSaving(true);
     try {
       const response = await fetch(`/api/admin/academic-terms/${term.id}`, {
@@ -161,107 +180,101 @@ function TermControls({
     }
   }
 
+  const datesComplete = Boolean(savedDates.startDate && savedDates.endDate && savedDates.startDate <= savedDates.endDate);
+  const enrollmentComplete = eligibleCount > 0 && enrolledCount >= eligibleCount;
+
   return (
-    <li className="terms-setting terms-setting-detail">
-      <div className="terms-setting-heading">
-        <div className="terms-setting-title">
-          <span>ปีการศึกษา {term.academicYear}</span>
-          <strong>{termLabel(term)}</strong>
-        </div>
-        {term.isActive ? (
-          <span className="terms-active-badge">กำลังใช้งาน</span>
-        ) : (
-          <span className="terms-badge">ยังไม่เปิดใช้</span>
-        )}
-      </div>
-      <div className="terms-date-fields">
-        <div>
-          <label htmlFor={`term-start-${term.id}`}>วันเริ่มเทอม</label>
-          <input
-            id={`term-start-${term.id}`}
-            type="date"
-            value={startDate}
-            onChange={(event) => {
-              setStartDate(event.target.value);
-              setError("");
-              setMessage("");
-            }}
-          />
-        </div>
-        <span className="terms-date-arrow" aria-hidden="true">→</span>
-        <div>
-          <label htmlFor={`term-end-${term.id}`}>วันสิ้นสุดเทอม</label>
-          <input
-            id={`term-end-${term.id}`}
-            type="date"
-            value={endDate}
-            onChange={(event) => {
-              setEndDate(event.target.value);
-              setError("");
-              setMessage("");
-            }}
-          />
-        </div>
-      </div>
-      {dateRange ? (
-        <div className="terms-date-range" aria-live="polite">
-          <strong>{dateRange.label}</strong><span>{dateRange.days} วัน</span>
-        </div>
-      ) : null}
-      <p className="terms-muted">ช่วงนี้ใช้กำหนดวันลงเวลาและกรองรายงาน การเงิน และการลา</p>
-      {hasUnsavedDates ? (
-        <div className="terms-date-save-row">
-          <span><i aria-hidden="true">ⓘ</i> ยังไม่ได้บันทึกวันที่</span>
-          <button type="button" className="terms-save-dates-button"
-            disabled={isSaving || isActivating || isDeactivating}
-            onClick={() => void saveDates()}>
-            {isSaving ? "กำลังบันทึกวันที่..." : "บันทึกวันที่"}
-          </button>
-        </div>
-      ) : null}
-      <div className={term.isActive ? "terms-setting-footer active" : "terms-setting-footer"}>
-        {term.isActive ? (
-          <>
-            <span className="terms-currently-active"><i aria-hidden="true" />เปิดใช้งานอยู่</span>
-            <button
-              type="button"
-              className="terms-deactivate-button"
-              disabled={isSaving || isActivating || isDeactivating}
-              onClick={() => {
-                setError("");
-                setDeactivationAcknowledged(false);
-                setIsDeactivateConfirmOpen(true);
-              }}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 2v10" /><path d="M6.2 5.8a8 8 0 1 0 11.6 0" />
-              </svg>
-              {isDeactivating ? "กำลังปิดการใช้งาน..." : "ปิดการใช้งาน"}
-            </button>
-          </>
-        ) : startDate && endDate ? (
-          <div className="terms-inactive-actions">
-          <button
-            type="button"
-            className="terms-activate-button"
-            disabled={isSaving || isActivating || isDeactivating || hasUnsavedDates}
-            onClick={() => {
-              setError("");
-              setIsActivateConfirmOpen(true);
-            }}
-          >
-            {isActivating ? "กำลังเปิดใช้เทอม..." : "เปิดใช้เทอมนี้"}
-          </button>
-          {hasUnsavedDates ? <p>บันทึกวันที่ก่อน จึงจะเปิดใช้เทอมได้</p> : null}
+    <div className="terms-setting terms-setting-detail">
+      <div className="terms-workflow">
+        <section className="terms-workflow-step">
+          <div className="terms-step-heading">
+            <span className={datesComplete ? "terms-step-number complete" : "terms-step-number"} aria-hidden="true">{datesComplete ? "✓" : "1"}</span>
+            <h3>ตั้งวันที่เทอม</h3>
+            {term.isActive ? <span className="terms-active-badge">กำลังใช้งาน</span> : null}
           </div>
-        ) : (
-          <div className="terms-inactive-actions">
-            <p>กำหนดวันเริ่มและวันสิ้นสุดก่อนเปิดใช้</p>
-            <button type="button" className="terms-activate-button" disabled>
-              เปิดใช้เทอมนี้
+          <div className="terms-date-fields">
+            <div>
+              <label htmlFor={`term-start-${term.id}`}>วันเริ่มเทอม</label>
+              <input
+                id={`term-start-${term.id}`}
+                type="date"
+                value={startDate}
+                onChange={(event) => {
+                  setStartDate(event.target.value);
+                  setError("");
+                  setMessage("");
+                }}
+              />
+            </div>
+            <span className="terms-date-arrow" aria-hidden="true">→</span>
+            <div>
+              <label htmlFor={`term-end-${term.id}`}>วันสิ้นสุดเทอม</label>
+              <input
+                id={`term-end-${term.id}`}
+                type="date"
+                value={endDate}
+                onChange={(event) => {
+                  setEndDate(event.target.value);
+                  setError("");
+                  setMessage("");
+                }}
+              />
+            </div>
+            <button type="button" className="terms-save-dates-button"
+              disabled={!hasUnsavedDates || !startDate || !endDate || startDate > endDate || isSaving || isActivating || isDeactivating}
+              onClick={() => void saveDates()}>
+              {isSaving ? "กำลังบันทึก..." : "บันทึกวันที่"}
             </button>
           </div>
-        )}
+          {dateRange ? <div className="terms-date-range" aria-live="polite"><strong>{dateRange.label}</strong><span>{dateRange.days} วัน</span></div> : null}
+          <p className="terms-muted">จำนวนวันนับรวมวันเริ่มและวันสิ้นสุด</p>
+        </section>
+
+        <section className="terms-workflow-step">
+          <div className="terms-step-heading">
+            <span className={enrollmentComplete ? "terms-step-number complete" : "terms-step-number"} aria-hidden="true">{enrollmentComplete ? "✓" : "2"}</span>
+            <h3>เพิ่มนักศึกษาเข้าเทอม</h3>
+          </div>
+          <div className={enrollmentComplete ? "terms-enrollment-progress complete" : "terms-enrollment-progress"}>
+            <div>
+              <strong>เพิ่มแล้ว {enrolledCount} จาก {eligibleCount} คน</strong>
+              <small>นักศึกษาจากเทอมก่อนที่สามารถเพิ่มเข้าเทอมนี้</small>
+            </div>
+            {enrollment}
+          </div>
+        </section>
+
+        <section className="terms-workflow-step">
+          <div className="terms-step-heading">
+            <span className={term.isActive ? "terms-step-number complete" : "terms-step-number"} aria-hidden="true">{term.isActive ? "✓" : "3"}</span>
+            <h3>เปิดใช้งาน</h3>
+          </div>
+          <div className="terms-activation-row">
+            <p>{term.isActive
+              ? `${termLabel(term)} เปิดใช้งานอยู่แล้ว`
+              : `เมื่อเปิดใช้ ${termLabel(term)} จะเข้ามาแทน${activeTermLabel ?? "เทอมที่เปิดใช้อยู่"} และควรเพิ่มนักศึกษาให้ครบก่อน`}</p>
+            {term.isActive ? (
+              <button type="button" className="terms-deactivate-button"
+                disabled={isSaving || isActivating || isDeactivating}
+                onClick={() => {
+                  setError("");
+                  setDeactivationAcknowledged(false);
+                  setIsDeactivateConfirmOpen(true);
+                }}>
+                {isDeactivating ? "กำลังปิดการใช้งาน..." : "ปิดการใช้งาน"}
+              </button>
+            ) : (
+              <button type="button" className="terms-activate-button"
+                disabled={!startDate || !endDate || startDate > endDate || hasUnsavedDates || isSaving || isActivating || isDeactivating}
+                onClick={() => {
+                  setError("");
+                  setIsActivateConfirmOpen(true);
+                }}>
+                {isActivating ? "กำลังเปิดใช้เทอม..." : "เปิดใช้เทอมนี้"}
+              </button>
+            )}
+          </div>
+        </section>
       </div>
       {error ? <p role="alert" className="terms-alert">{error}</p> : null}
       {message ? <p role="status" className="terms-success">{message}</p> : null}
@@ -292,6 +305,11 @@ function TermControls({
               <div><span>วันสิ้นสุดเทอม</span><strong>{formatTermDate(endDate)}</strong></div>
             </div>
             <p className="terms-action-note">ระบบจะใช้ช่วงวันที่นี้คำนวณวันลาแยกตามเทอม ตรวจสอบให้ถูกต้องก่อนเปิดใช้</p>
+            {eligibleCount > enrolledCount ? (
+              <div className="terms-action-warning">
+                เพิ่มนักศึกษาแล้ว {enrolledCount} จาก {eligibleCount} คน ยังไม่ครบ หากเปิดใช้ตอนนี้นักศึกษาที่เหลือจะยังไม่มีรายชื่อในเทอมนี้
+              </div>
+            ) : null}
             {error ? <p role="alert" className="terms-alert">{error}</p> : null}
             <footer className="terms-action-buttons">
               <button type="button" className="terms-confirm-cancel" autoFocus disabled={isActivating}
@@ -342,7 +360,7 @@ function TermControls({
           </section>
         </div>
       ) : null}
-    </li>
+    </div>
   );
 }
 
@@ -357,9 +375,25 @@ function formatTermDate(value: string) {
   }).format(new Date(Date.UTC(year, month - 1, day)));
 }
 
-export default function TermSettings({ terms }: { terms: TermSetting[] }) {
-  const [selectedId, setSelectedId] = useState(terms[0]?.id ?? "");
-  const selectedTerm = terms.find((term) => term.id === selectedId) ?? terms[0];
+export default function TermSettings({
+  terms,
+  studentCounts,
+  selectedTermId,
+  enrolledCount,
+  eligibleCount,
+  enrollment,
+  activeTermLabel,
+}: {
+  terms: TermSetting[];
+  studentCounts: Record<string, number>;
+  selectedTermId: string;
+  enrolledCount: number;
+  eligibleCount: number;
+  enrollment: ReactNode;
+  activeTermLabel?: string;
+}) {
+  const router = useRouter();
+  const selectedTerm = terms.find((term) => term.id === selectedTermId) ?? terms[0];
 
   if (!selectedTerm) return null;
 
@@ -373,13 +407,22 @@ export default function TermSettings({ terms }: { terms: TermSetting[] }) {
               term={term}
               compact
               selected={selectedTerm.id === term.id}
-              onSelect={() => setSelectedId(term.id)}
+              studentCount={studentCounts[term.id] ?? 0}
+              onSelect={() => router.push(`/admin/terms?targetTermId=${encodeURIComponent(term.id)}`)}
             />
           ))}
         </ul>
       </aside>
       <section className="terms-term-detail" aria-label={`รายละเอียด${termLabel(selectedTerm)}`}>
-        <TermControls key={selectedTerm.id} term={selectedTerm} />
+        <TermControls
+          key={selectedTerm.id}
+          term={selectedTerm}
+          studentCount={studentCounts[selectedTerm.id] ?? 0}
+          enrolledCount={enrolledCount}
+          eligibleCount={eligibleCount}
+          enrollment={enrollment}
+          activeTermLabel={activeTermLabel}
+        />
       </section>
     </div>
   );

@@ -7,10 +7,10 @@ type YearOption = { id: string; academicYear: number };
 
 export default function YearPicker({
   options,
-  selectedTermId,
+  selectedYear,
 }: {
   options: YearOption[];
-  selectedTermId: string;
+  selectedYear: number;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -26,14 +26,17 @@ export default function YearPicker({
       <label className="terms-year-label">
         <span>ปีการศึกษา</span>
         <select
-          key={selectedTermId}
           aria-label="เลือกปีการศึกษา"
-          defaultValue={selectedTermId}
+          value={selectedYear}
           disabled={isPending}
-          onChange={(event) => selectTerm(event.target.value)}
+          onChange={(event) => {
+            const option = options.find(item => item.academicYear === Number(event.target.value));
+            if (option) selectTerm(option.id);
+          }}
         >
+          {options.length === 0 ? <option value={selectedYear}>{selectedYear}</option> : null}
           {options.map((option) => (
-            <option key={option.academicYear} value={option.id}>
+            <option key={option.academicYear} value={option.academicYear}>
               {option.academicYear}
             </option>
           ))}

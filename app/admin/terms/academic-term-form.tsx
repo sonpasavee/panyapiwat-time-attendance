@@ -3,10 +3,29 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-export default function AcademicTermForm() {
+type ExistingTermRange = {
+  academicYear: number;
+  semester: number;
+  startDate: string | null;
+  endDate: string | null;
+};
+
+function formatDate(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Intl.DateTimeFormat("th-TH", {
+    day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+export default function AcademicTermForm({
+  initialAcademicYear,
+  existingTerms,
+}: {
+  initialAcademicYear: number;
+  existingTerms: ExistingTermRange[];
+}) {
   const router = useRouter();
-  const currentYear = new Date().getFullYear() + 543;
-  const [academicYear, setAcademicYear] = useState(currentYear);
+  const [academicYear, setAcademicYear] = useState(initialAcademicYear);
   const [semester, setSemester] = useState(1);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -25,12 +44,19 @@ export default function AcademicTermForm() {
     event.preventDefault();
     setError("");
     setMessage("");
-    if (Boolean(startDate) !== Boolean(endDate)) {
-      setError("กรุณากรอกวันเริ่มและวันสิ้นสุดให้ครบทั้งสองช่อง");
+    if (!startDate || !endDate) {
+      setError("กรุณาระบุวันเริ่มและวันสิ้นสุดเทอม");
       return;
     }
-    if (startDate && endDate && startDate > endDate) {
+    if (startDate > endDate) {
       setError("วันเริ่มเทอมต้องไม่อยู่หลังวันสิ้นสุดเทอม");
+      return;
+    }
+    const overlappingTerm = existingTerms.find(term =>
+      term.startDate && term.endDate && startDate <= term.endDate && endDate >= term.startDate,
+    );
+    if (overlappingTerm) {
+      setError(`ช่วงวันที่ซ้อนกับเทอม ${overlappingTerm.semester}/${overlappingTerm.academicYear}`);
       return;
     }
 
@@ -146,11 +172,13 @@ export default function AcademicTermForm() {
                 </fieldset>
                 <label>
                   วันเริ่มเทอม
-                  <input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+                    <input required type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+                    {startDate ? <small className="terms-create-date-preview">{formatDate(startDate)}</small> : null}
                 </label>
                 <label>
                   วันสิ้นสุดเทอม
-                  <input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
+                    <input required type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
+                    {endDate ? <small className="terms-create-date-preview">{formatDate(endDate)}</small> : null}
                 </label>
               </div>
               <p className="terms-create-hint">ตั้งค่าวันภายหลังได้ แต่ต้องกำหนดก่อนเปิดใช้งาน และช่วงวันนี้ใช้กับการลงเวลา รายงาน การเงิน และการลา</p>

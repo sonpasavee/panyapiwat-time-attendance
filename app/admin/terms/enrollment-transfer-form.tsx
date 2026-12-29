@@ -43,6 +43,8 @@ export default function EnrollmentTransferForm({
   const [message, setMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [page, setPage] = useState(1);
   const [targetYearLevels, setTargetYearLevels] = useState<Record<string, number>>(
     () => Object.fromEntries(students.map(student => {
       const suggestedYear = isAnnualPromotion
@@ -56,7 +58,8 @@ export default function EnrollmentTransferForm({
   );
   const alreadyEnrolled = useMemo(() => new Set(alreadyEnrolledUserIds), [alreadyEnrolledUserIds]);
   const availableStudents = students.filter(student => !alreadyEnrolled.has(student.id));
-  const filters = ["ทั้งหมด", ...Array.from(new Set(availableStudents.map(student => student.programLevel).filter((value): value is string => Boolean(value))))];
+  const branchOptions = Array.from(new Set(availableStudents.map(student => student.shopCode).filter((value): value is string => Boolean(value)))).sort();
+  const filters = ["ทั้งหมด", ...branchOptions];
   function canTransferStudent(student: TransferStudent) {
     return !isAnnualPromotion || proposedPromotionYearLevel(student.yearLevel ?? 0) !== null;
   }
@@ -70,11 +73,17 @@ export default function EnrollmentTransferForm({
   function targetSection(student: TransferStudent) {
     return targetSections[student.id] ?? student.section ?? "";
   }
-  const visibleStudents = availableStudents.filter(student => {
-    const searchable = `${student.firstName} ${student.lastName} ${student.studentId ?? student.employeeCode ?? ""} ${student.shopCode ?? ""}`.toLocaleLowerCase();
-    return searchable.includes(query.toLocaleLowerCase()) && (filter === "ทั้งหมด" || student.programLevel === filter);
+  const filteredStudents = availableStudents.filter(student => {
+    const searchable = `${student.firstName} ${student.lastName} ${student.studentId ?? ""} ${student.employeeCode ?? ""} ${student.shopCode ?? ""} ${student.programLevel ?? ""}`.toLocaleLowerCase();
+    return searchable.includes(query.toLocaleLowerCase()) && (filter === "ทั้งหมด" || student.shopCode === filter);
   });
-  const selectableVisibleStudents = visibleStudents.filter(canTransferStudent);
+  const pageSize = 10;
+  const pageCount = Math.max(1, Math.ceil(filteredStudents.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const pageStudents = filteredStudents.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const selectablePageStudents = pageStudents.filter(canTransferStudent);
+  const selectableFilteredStudents = filteredStudents.filter(canTransferStudent);
+  const isCurrentPageSelected = selectablePageStudents.length > 0 && selectablePageStudents.every(student => selectedIds.has(student.id));
   const selectedStudents = availableStudents.filter(student => selectedIds.has(student.id));
   const promotionGroups = selectedStudents.reduce((groups, student) => {
     const label = `${student.programLevel ?? "ระดับ"} ${student.yearLevel ?? "?"} → ปี ${targetYearLevel(student)}`;
@@ -93,7 +102,7 @@ export default function EnrollmentTransferForm({
   function selectVisible() {
     setSelectedIds(current => {
       const next = new Set(current);
-      selectableVisibleStudents.forEach(student => next.add(student.id));
+      selectableFilteredStudents.forEach(student => next.add(student.id));
       return next;
     });
   }
@@ -144,6 +153,7 @@ export default function EnrollmentTransferForm({
       setMessage(`${isAnnualPromotion ? "เลื่อนชั้น/เพิ่ม" : "เพิ่ม"} ${result.createdCount} คน ข้าม ${result.skippedCount} คน`);
       setSelectedIds(new Set());
       setIsConfirmOpen(false);
+      setIsPickerOpen(false);
       router.refresh();
     } catch {
       setError("เชื่อมต่อระบบไม่ได้ กรุณาลองอีกครั้ง");
@@ -173,10 +183,27 @@ export default function EnrollmentTransferForm({
   }
 
   return <>
+    <div className="terms-enrollment-entry">
+      <button type="button" className="terms-primary" disabled={!sourceTermId || isTermPending}
+        onClick={() => setIsPickerOpen(true)}>เลือกนักศึกษาเข้าเทอม</button>
+      {message ? <p role="status" className="terms-success">{message}</p> : null}
+      {!sourceTermId ? <small>ไม่มีภาคเรียนก่อนหน้าให้เลือกนักศึกษา</small> : null}
+    </div>
+    {isPickerOpen ? <div className="terms-modal-backdrop terms-enrollment-backdrop" role="presentation"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !isSubmitting) setIsPickerOpen(false);
+      }}>
+    <section className="terms-enrollment-dialog" role="dialog" aria-modal="true"
+      aria-labelledby="terms-enrollment-title" tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !isSubmitting) setIsPickerOpen(false);
+      }}>
+    <button type="button" className="terms-enrollment-close" aria-label="ปิดหน้าต่างเลือกนักศึกษา"
+      disabled={isSubmitting} onClick={() => setIsPickerOpen(false)}>×</button>
     <div className="terms-roster-head">
       <div className="terms-roster-heading">
         <div>
-          <h2>จัดรายชื่อนักศึกษาเข้าเทอมใหม่</h2>
+          <h2 id="terms-enrollment-title">เลือกนักศึกษาเข้าเทอม</h2>
           <p>
             {isAnnualPromotion
               ? "เลื่อนชั้นเมื่อขึ้นปีการศึกษาใหม่: ระบบเสนอปีถัดไปให้ปี 1–2 และไม่นำปี 3 ไปเทอมใหม่ นักศึกษาเข้าใหม่ปี 1 ให้นำเข้ารายชื่อแยก"
@@ -208,41 +235,41 @@ export default function EnrollmentTransferForm({
     </div>
     <form onSubmit={handleSubmit} className="terms-transfer-form">
       <div className="terms-toolbar">
-        <label className="terms-search"><span aria-hidden="true">⌕</span>
+        <label className="terms-search"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg></span>
           <input aria-label="ค้นหาชื่อ รหัสนักศึกษา หรือสาขา" placeholder="ค้นหาชื่อ รหัสนักศึกษา หรือสาขา"
-            value={query} onChange={event => setQuery(event.target.value)} />
+            value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} />
         </label>
-        <div className="terms-filters" aria-label="กรองตามระดับชั้น">
-          {filters.map(value => <button type="button" key={value} onClick={() => setFilter(value)}
+        {branchOptions.length > 0 ? <div className="terms-filters" aria-label="กรองตามสาขา">
+          {filters.map(value => <button type="button" key={value} onClick={() => { setFilter(value); setPage(1); }}
             className={filter === value ? "terms-filter active" : "terms-filter"}>
-            {value}<small>{value === "ทั้งหมด" ? availableStudents.length : availableStudents.filter(student => student.programLevel === value).length}</small>
+            {value === "ทั้งหมด" ? "ทุกสาขา" : value}<small>{value === "ทั้งหมด" ? availableStudents.length : availableStudents.filter(student => student.shopCode === value).length}</small>
           </button>)}
-        </div>
+        </div> : null}
       </div>
-      <div className="terms-selection-line"><span>เลือกแล้ว {selectedIds.size} จาก {availableStudents.filter(canTransferStudent).length} คนที่เพิ่มได้</span>
-        <div><button type="button" onClick={selectVisible}>เลือกที่แสดง</button>
+      <div className="terms-selection-line"><span>เลือกแล้ว {selectedStudents.length} คน · พบที่เพิ่มได้ {selectableFilteredStudents.length} คน</span>
+        <div><button type="button" onClick={selectVisible}>เลือกทั้งหมด</button>
           <button type="button" onClick={() => setSelectedIds(new Set())}>ล้างที่เลือก</button></div>
       </div>
       {error && <p role="alert" className="terms-alert">{error}</p>}
       {message && <p role="status" className="terms-success">{message}</p>}
       <div className="terms-table-wrap"><table className={isAnnualPromotion ? "terms-table terms-table-promotion" : "terms-table"}>
-        <thead><tr><th><input aria-label="เลือกนักศึกษาที่เพิ่มได้และแสดงอยู่" type="checkbox"
-          checked={selectableVisibleStudents.length > 0 && selectableVisibleStudents.every(student => selectedIds.has(student.id))}
-          disabled={isSubmitting || selectableVisibleStudents.length === 0}
+        <thead><tr><th><input aria-label="เลือกนักศึกษาที่เพิ่มได้ในหน้านี้" type="checkbox"
+          checked={isCurrentPageSelected}
+          disabled={isSubmitting || selectablePageStudents.length === 0}
           onChange={event => {
             if (event.target.checked) {
-              selectVisible();
+              setSelectedIds(current => new Set([...current, ...selectablePageStudents.map(student => student.id)]));
             } else {
               setSelectedIds(current => {
                 const next = new Set(current);
-                selectableVisibleStudents.forEach(student => next.delete(student.id));
+                selectablePageStudents.forEach(student => next.delete(student.id));
                 return next;
               });
             }
           }} /></th>
           <th>นักศึกษา</th><th>สาขา</th><th>ระดับชั้นเดิม</th>
           <th>{isAnnualPromotion ? "ผลเลื่อนชั้น (แก้ไขได้)" : "ระดับชั้นปลายทาง"}</th><th>สถานะ</th></tr></thead>
-        <tbody>{visibleStudents.map((student, index) => {
+        <tbody>{pageStudents.map((student, index) => {
           const canTransfer = canTransferStudent(student);
           return <tr key={student.id} className={selectedIds.has(student.id) ? "selected" : ""}>
           <td><input aria-label={`เลือก ${student.firstName} ${student.lastName}`} type="checkbox"
@@ -284,7 +311,7 @@ export default function EnrollmentTransferForm({
           </span></td>
         </tr>;
         })}
-        {visibleStudents.length === 0 && <tr><td colSpan={6} className="terms-empty">
+        {pageStudents.length === 0 && <tr><td colSpan={6} className="terms-empty">
           <div className="terms-empty-state">
             <svg aria-hidden="true" viewBox="0 0 48 48" fill="none">
               <circle cx="19" cy="15" r="6" stroke="currentColor" strokeWidth="2.2" />
@@ -296,13 +323,25 @@ export default function EnrollmentTransferForm({
           </div>
         </td></tr>}</tbody>
       </table></div>
-      <footer className="terms-transfer-footer"><div><strong>จะเพิ่มนักศึกษา {selectedIds.size} คน เข้า {targetTermLabel}</strong>
+      <div className="terms-pagination">
+        <span>แสดง {filteredStudents.length ? (currentPage - 1) * pageSize + 1 : 0}–{Math.min(currentPage * pageSize, filteredStudents.length)} จาก {filteredStudents.length} คน</span>
+        <div>
+          <button type="button" disabled={currentPage <= 1} onClick={() => setPage(value => Math.max(1, value - 1))}>ก่อนหน้า</button>
+          <span>หน้า {currentPage} / {pageCount}</span>
+          <button type="button" disabled={currentPage >= pageCount} onClick={() => setPage(value => Math.min(pageCount, value + 1))}>ถัดไป</button>
+        </div>
+      </div>
+      <footer className="terms-transfer-footer"><button type="button" className="terms-confirm-cancel"
+        disabled={isSubmitting} onClick={() => setIsPickerOpen(false)}>ยกเลิก</button>
+        <div><strong>จะเพิ่มนักศึกษา {selectedStudents.length} คน เข้า {targetTermLabel}</strong>
         <small>{isAnnualPromotion
           ? `เสนอเลื่อนชั้น +1 จาก ${sourceTermLabel}; แก้ปี/ห้องรายคนได้ก่อนยืนยัน`
           : `คัดลอกสาขา ระดับชั้น และห้องจาก ${sourceTermLabel}`}</small></div>
-        <button type="submit" className="terms-primary" disabled={isSubmitting || selectedIds.size === 0}>
-          {isSubmitting ? "กำลังเพิ่ม..." : `${isAnnualPromotion ? "ยืนยันเลื่อนชั้น" : "เพิ่มเข้าเทอม"} (${selectedIds.size}) →`}</button></footer>
+        <button type="submit" className="terms-primary" disabled={isSubmitting || selectedStudents.length === 0}>
+          {isSubmitting ? "กำลังเพิ่ม..." : `เพิ่ม ${selectedStudents.length} คนเข้าเทอม`}</button></footer>
     </form>
+    </section>
+    </div> : null}
     {isConfirmOpen ? (
       <div
         className="terms-modal-backdrop"

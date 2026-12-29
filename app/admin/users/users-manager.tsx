@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Pager from "../../components/pager";
@@ -299,12 +299,14 @@ export default function UsersManager({
   const [users, setUsers] = useState(initialUsers);
   const [stats, setStats] = useState(initialStats);
   const [q, setQ] = useState(initialFilters.q);
+  const lastRoutedQuery = useRef(initialFilters.q);
   const [shopCode, setShopCode] = useState(initialFilters.shopCode);
   const [role, setRole] = useState<Filters["role"]>(initialFilters.role);
   const [academicTermId, setAcademicTermId] = useState(initialFilters.academicTermId);
   const [enrollmentView, setEnrollmentView] = useState(initialFilters.enrollmentView);
   const [gradeLevel, setGradeLevel] = useState(initialFilters.gradeLevel);
   const [section, setSection] = useState(initialFilters.section);
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [tableError, setTableError] = useState<string | null>(null);
   const [pendingToggle, setPendingToggle] = useState<string | null>(null);
 
@@ -451,6 +453,26 @@ export default function UsersManager({
       router.push(query ? `/admin/users?${query}` : "/admin/users");
     });
   }
+
+  useEffect(() => {
+    if (q === lastRoutedQuery.current) return;
+    const timeout = window.setTimeout(() => {
+      lastRoutedQuery.current = q;
+      const params = new URLSearchParams();
+      if (q.trim()) params.set("q", q.trim());
+      if (role) params.set("role", role);
+      if (shopCode.trim()) params.set("shopCode", shopCode.trim());
+      if (gradeLevel) params.set("gradeLevel", gradeLevel);
+      if (section) params.set("section", section);
+      if (academicTermId) params.set("academicTermId", academicTermId);
+      if (enrollmentView !== "CURRENT_TERM") params.set("enrollmentView", enrollmentView);
+      const query = params.toString();
+      startTransition(() => {
+        router.push(query ? `/admin/users?${query}` : "/admin/users");
+      });
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [q, role, shopCode, gradeLevel, section, academicTermId, enrollmentView, router]);
 
   async function toggleActive(user: ManagerUser, next: boolean) {
     setTableError(null);
@@ -660,6 +682,7 @@ export default function UsersManager({
   }
 
   const selectedTerm = termOptions.find((term) => term.id === academicTermId);
+  const activeStudentFilterCount = [gradeLevel, section, shopCode, role].filter(Boolean).length;
   const selectedTermLabel = selectedTerm
     ? `ภาคเรียน ${selectedTerm.semester}/${selectedTerm.academicYear}`
     : "ภาคเรียนที่เลือก";
@@ -700,7 +723,7 @@ export default function UsersManager({
     <div className="flex flex-col gap-6">
       <div className="users-head">
         <div>
-          <h1>จัดการบัญชีผู้ใช้</h1>
+              <h1>จัดการบัญชีผู้ใช้</h1>
           <p>
             บัญชีทั้งหมด {stats.total} คน (ทั้งระบบ) ·{" "}
             {enrollmentView === "CURRENT_TERM"
@@ -778,52 +801,10 @@ export default function UsersManager({
       </div>
 
       <section className="users-filter-panel" aria-busy={isPending}>
-        <div className="users-filter-top">
-          <div className="users-enrollment-tabs" role="tablist" aria-label="มุมมองการลงทะเบียน">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={enrollmentView === "CURRENT_TERM"}
-              className={enrollmentView === "CURRENT_TERM" ? "active" : ""}
-              onClick={() => {
-                setEnrollmentView("CURRENT_TERM");
-                navigateWithFilters({
-                  role,
-                  shopCode,
-                  gradeLevel,
-                  section,
-                  enrollmentView: "CURRENT_TERM",
-                });
-              }}
-            >
-              ลงทะเบียนในเทอมนี้ <small>{enrollmentCounts.currentTerm}</small>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={enrollmentView === "NO_ENROLLMENT"}
-              className={enrollmentView === "NO_ENROLLMENT" ? "active" : ""}
-              disabled={!academicTermId}
-              onClick={() => {
-                setEnrollmentView("NO_ENROLLMENT");
-                setRole("");
-                setShopCode("");
-                setGradeLevel("");
-                setSection("");
-                navigateWithFilters({
-                  role: "",
-                  shopCode: "",
-                  gradeLevel: "",
-                  section: "",
-                  enrollmentView: "NO_ENROLLMENT",
-                });
-              }}
-            >
-              ยังไม่มี enrollment <small>{enrollmentCounts.noEnrollment}</small>
-            </button>
-          </div>
+        <div className="users-filter-title-row">
+          <h2>รายชื่อนักศึกษา</h2>
           <div className="users-term-control">
-            <label htmlFor="users-term">ภาคเรียน</label>
+            <label htmlFor="users-term" className="sr-only">ภาคเรียน</label>
             <span className="users-select-wrap">
               <select
                 id="users-term"
@@ -854,7 +835,52 @@ export default function UsersManager({
             </span>
           </div>
         </div>
-        <div className="users-filter-controls" role="search">
+        <div className="users-filter-top">
+          <div className="users-enrollment-tabs" role="tablist" aria-label="มุมมองการลงทะเบียน">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={enrollmentView === "CURRENT_TERM"}
+              className={enrollmentView === "CURRENT_TERM" ? "active" : ""}
+              onClick={() => {
+                setEnrollmentView("CURRENT_TERM");
+                navigateWithFilters({
+                  role,
+                  shopCode,
+                  gradeLevel,
+                  section,
+                  enrollmentView: "CURRENT_TERM",
+                });
+              }}
+            >
+              ลงทะเบียนแล้ว <small>{enrollmentCounts.currentTerm}</small>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={enrollmentView === "NO_ENROLLMENT"}
+              className={enrollmentView === "NO_ENROLLMENT" ? "active" : ""}
+              disabled={!academicTermId}
+              onClick={() => {
+                setEnrollmentView("NO_ENROLLMENT");
+                setRole("");
+                setShopCode("");
+                setGradeLevel("");
+                setSection("");
+                navigateWithFilters({
+                  role: "",
+                  shopCode: "",
+                  gradeLevel: "",
+                  section: "",
+                  enrollmentView: "NO_ENROLLMENT",
+                });
+              }}
+            >
+              ยังไม่ลงทะเบียน <small>{enrollmentCounts.noEnrollment}</small>
+            </button>
+          </div>
+        </div>
+        <div className={`users-filter-controls${showMobileFilters ? " filters-expanded" : ""}`} role="search">
           <div className="users-search">
             <SearchIcon />
             <label htmlFor="users-q" className="sr-only">ค้นหาชื่อ / รหัส</label>
@@ -866,13 +892,21 @@ export default function UsersManager({
               value={q}
               maxLength={100}
               onChange={(event) => setQ(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") navigateWithFilters({ q, role, shopCode });
-              }}
             />
           </div>
+          {enrollmentView === "CURRENT_TERM" && (
+            <button
+              type="button"
+              className="users-mobile-filter-toggle"
+              aria-expanded={showMobileFilters}
+              aria-controls="users-student-dropdown-filters"
+              onClick={() => setShowMobileFilters((current) => !current)}
+            >
+              ตัวกรอง ({activeStudentFilterCount})
+            </button>
+          )}
           {enrollmentView === "CURRENT_TERM" ? (
-            <>
+            <div id="users-student-dropdown-filters" className="users-dropdown-filters">
               <div className="users-shop">
                 <label htmlFor="users-year-level" className="sr-only">ชั้นปี</label>
                 <span className="users-select-wrap">
@@ -937,7 +971,7 @@ export default function UsersManager({
                   </select>
                 </span>
               </div>
-            </>
+            </div>
           ) : null}
         </div>
       </section>
