@@ -1,12 +1,9 @@
 import type { ReactNode } from "react";
 import { Suspense } from "react";
-import Link from "next/link";
 
 import DashboardNav, { type NavItem } from "./dashboard-nav";
 import LogoutButton from "./logout-button";
 import {
-  MobileUserLabel,
-  MobileUserLabelFallback,
   SidebarUserCard,
   SidebarUserCardFallback,
 } from "./shell-user";
@@ -103,28 +100,15 @@ export default function DashboardShell({
     <div className="dashboard-app min-h-screen">
       {/* Mobile top bar */}
       <header className="dashboard-mobile-header sticky top-0 z-30 flex items-center gap-3 lg:hidden">
-        <div className="min-w-0 flex-1">
+        <div className="dashboard-header-brand min-w-0 flex-1">
           <p className="m-0 truncate text-[15px] font-bold leading-tight">
             ศูนย์การเรียนปัญญาภิวัฒน์ขอนแก่น
           </p>
-          <p className="m-0 truncate text-xs muted">
-            <Suspense fallback={<MobileUserLabelFallback />}>
-              <MobileUserLabel />
-            </Suspense>
-          </p>
         </div>
+        <Suspense fallback={<SidebarUserCardFallback />}>
+          <SidebarUserCard />
+        </Suspense>
         <DashboardNav items={items} orientation="mobile" />
-        <Link
-          href="/account/password"
-          aria-label="เปลี่ยนรหัสผ่าน"
-          title="เปลี่ยนรหัสผ่าน"
-          className="dashboard-icon-button inline-flex h-11 w-11 flex-none items-center justify-center"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="8" cy="15" r="4" />
-            <path d="m11 12 8-8 3 3-3 3-2-2-2 2 2 2-3 3" />
-          </svg>
-        </Link>
         <LogoutButton compact />
       </header>
 
