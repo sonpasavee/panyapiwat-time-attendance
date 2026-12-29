@@ -12,6 +12,9 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  "vars": {
+    "CLOUDINARY_CLOUD_NAME": "dwa43qi9i"
+  },
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
