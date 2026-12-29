@@ -173,8 +173,6 @@ export default function AttendanceManager({
   academicTermId,
   stats,
   status,
-  csvRows,
-  csvFilename,
   pager,
 }: {
   rows: AttendanceRow[];
@@ -195,8 +193,6 @@ export default function AttendanceManager({
   academicTermId: string;
   stats: { total: number; complete: number; working: number; missed: number };
   status: StatusFilter;
-  csvRows: string[][];
-  csvFilename: string;
   pager: ReactNode;
 }) {
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -344,9 +340,6 @@ export default function AttendanceManager({
             title="ส่งออกการลงเวลา"
             filenamePrefix="การลงเวลา"
             filters={{ q: filters.q, shopCode: filters.shopCode, gradeLevel: filters.gradeLevel, section: filters.section, date: filters.date, startDate: filters.startDate, endDate: filters.endDate, status }}
-            filename={csvFilename}
-            headers={["ชื่อ", "รหัส", "ร้าน", "วันที่", "เช็กอิน", "เช็กเอาท์", "ชั่วโมงทำงาน", "สถานะ"]}
-            rows={csvRows}
           />
         </div>
       </div>

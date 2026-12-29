@@ -100,6 +100,7 @@ export async function getMonthlyFinance(
   const entries = await listMonthlyFinanceEntries(
     await monthRangeForTerm(month, year, academicTermId),
     academicTermId,
+    filter,
   );
 
   // จับกลุ่มตาม attendance (1 วันของ 1 คน) แล้วสรุป IN−OUT
@@ -181,7 +182,10 @@ export async function getMonthlyFinance(
       row.incompleteDays += 1;
     }
 
-    if (!matchesFinanceFilter(group.user, filter)) continue;
+    // With a selected academic term, user/name/shop/class filters are applied
+    // in the database query. Keep the JS fallback only for the legacy
+    // no-term flow, whose "current enrollment" is time ordered.
+    if (!academicTermId && !matchesFinanceFilter(group.user, filter)) continue;
 
     let day = days.get(group.dateISO);
     if (!day) {
@@ -362,12 +366,26 @@ export async function buildAdminMoneyFilter(
     section?: string;
   },
 ) {
+  const range = await monthRangeForTerm(month, year, input.academicTermId);
+  return buildAdminMoneyFilterForRange(range, input);
+}
+
+export async function buildAdminMoneyFilterForRange(
+  range: { gte: Date; lt: Date },
+  input: {
+    userId?: string;
+    shopCode?: string;
+    academicTermId?: string;
+    gradeLevel?: number;
+    section?: string;
+  },
+) {
   const hasEnrollmentFilter = Boolean(input.shopCode || input.gradeLevel || input.section);
   const latestIds = !input.academicTermId && hasEnrollmentFilter
     ? await findUserIdsByLatestEnrollment({ branchName: input.shopCode, yearLevel: input.gradeLevel, section: input.section })
     : undefined;
   const attendanceFilter = {
-    workDate: await monthRangeForTerm(month, year, input.academicTermId),
+    workDate: range,
     ...(input.academicTermId
       ? { academicTermId: input.academicTermId }
       : {}),

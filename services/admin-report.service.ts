@@ -6,7 +6,8 @@ import {
   listReportShopCodesForTerm,
   listDailyReportAttendance,
   listDailyReportLeaves,
-  listMonthlyReportAttendance,
+  listMonthlyReportAttendanceSummary,
+  listTermDashboardAttendanceSummary,
   listMonthlyReportLeaves,
   listReportRoster,
   listUserMonthlyDetailAttendance,
@@ -228,33 +229,18 @@ export async function getMonthlyReportOverview(
       : null
     : range;
 
-  const [attendances, leaves] = await Promise.all([
+  const [attendanceSummaries, leaves] = await Promise.all([
     ids.length === 0 || !attendanceRange
       ? []
-      : listMonthlyReportAttendance(ids, attendanceRange, filter.academicTermId),
+      : listMonthlyReportAttendanceSummary(ids, attendanceRange, filter.academicTermId),
     ids.length === 0 || !leaveRange
       ? []
       : listMonthlyReportLeaves(ids, leaveRange),
   ]);
 
-  const stats = new Map<
-    string,
-    { attendanceDays: number; completeDays: number; totalMinutes: number }
-  >();
-  for (const a of attendances) {
-    const s = stats.get(a.userId) ?? {
-      attendanceDays: 0,
-      completeDays: 0,
-      totalMinutes: 0,
-    };
-    s.attendanceDays++;
-    if (a.checkOutAt) {
-      s.completeDays++;
-      s.totalMinutes +=
-        a.workMinutes ?? minutesBetween(a.checkInAt, a.checkOutAt);
-    }
-    stats.set(a.userId, s);
-  }
+  const stats = new Map(
+    attendanceSummaries.map((summary) => [summary.userId, summary]),
+  );
 
   // นับวันลาที่คาบเกี่ยวเดือนนี้แบบไม่ซ้ำวัน แม้มีใบลาซ้อนกัน
   const leaveDates = new Map<string, Set<string>>();
@@ -295,6 +281,102 @@ export async function getMonthlyReportOverview(
       averageMinutes:
         rows.length > 0 ? Math.round(totalMinutes / rows.length) : 0,
     },
+  };
+}
+
+export async function getTermDashboardOverview(
+  filter: ReportUserFilter,
+  range: { gte: Date; lt: Date },
+  options: { noAttendanceOffset?: number; noAttendanceLimit?: number } = {},
+) {
+  const roster = await getRoster(filter);
+  const ids = roster.map((user) => user.id);
+
+  const [attendanceSummaries, leaves] = await Promise.all([
+    ids.length === 0
+      ? []
+      : listTermDashboardAttendanceSummary(ids, range, filter.academicTermId),
+    ids.length === 0
+      ? []
+      : listMonthlyReportLeaves(ids, range),
+  ]);
+
+  const stats = new Map<string, {
+    attendanceDays: number;
+    completeDays: number;
+    totalMinutes: number;
+  }>();
+  const monthlyAttendanceCounts = new Map<string, number>();
+  for (const summary of attendanceSummaries) {
+    const current = stats.get(summary.userId);
+    if (current) {
+      current.attendanceDays += summary.attendanceDays;
+      current.completeDays += summary.completeDays;
+      current.totalMinutes += summary.totalMinutes;
+    } else {
+      stats.set(summary.userId, {
+        attendanceDays: summary.attendanceDays,
+        completeDays: summary.completeDays,
+        totalMinutes: summary.totalMinutes,
+      });
+    }
+    monthlyAttendanceCounts.set(
+      summary.monthKey,
+      (monthlyAttendanceCounts.get(summary.monthKey) ?? 0) + summary.attendanceDays,
+    );
+  }
+
+  const leaveDates = new Map<string, Set<string>>();
+  for (const leave of leaves) {
+    const start = leave.startDate < range.gte ? range.gte : leave.startDate;
+    const end = leave.endDate >= range.lt ? new Date(range.lt.getTime() - 1) : leave.endDate;
+    for (let time = start.getTime(); time <= end.getTime(); time += 86400000) {
+      const dates = leaveDates.get(leave.userId) ?? new Set<string>();
+      dates.add(new Date(time).toISOString().slice(0, 10));
+      leaveDates.set(leave.userId, dates);
+    }
+  }
+
+  let studentsWithAttendanceCount = 0;
+  let totalAttendanceDays = 0;
+  let totalCompleteDays = 0;
+  let totalLeaveDays = 0;
+  let totalMinutes = 0;
+  let noAttendanceCount = 0;
+  const noAttendanceStudents: MonthlyRow[] = [];
+  const noAttendanceOffset = options.noAttendanceOffset ?? 0;
+  const noAttendanceLimit = options.noAttendanceLimit ?? 6;
+
+  for (const user of roster) {
+    const summary = stats.get(user.id);
+    const attendanceDays = summary?.attendanceDays ?? 0;
+    const completeDays = summary?.completeDays ?? 0;
+    const leaveDays = leaveDates.get(user.id)?.size ?? 0;
+    const minutes = summary?.totalMinutes ?? 0;
+    totalAttendanceDays += attendanceDays;
+    totalCompleteDays += completeDays;
+    totalLeaveDays += leaveDays;
+    totalMinutes += minutes;
+    if (attendanceDays > 0) {
+      studentsWithAttendanceCount += 1;
+    } else {
+      if (noAttendanceCount >= noAttendanceOffset && noAttendanceStudents.length < noAttendanceLimit) {
+        noAttendanceStudents.push({ user, attendanceDays, completeDays, leaveDays, totalMinutes: minutes });
+      }
+      noAttendanceCount += 1;
+    }
+  }
+
+  return {
+    studentCount: roster.length,
+    studentsWithAttendanceCount,
+    totalAttendanceDays,
+    totalCompleteDays,
+    totalLeaveDays,
+    totalMinutes,
+    noAttendanceCount,
+    noAttendanceStudents,
+    monthlyAttendanceCounts,
   };
 }
 

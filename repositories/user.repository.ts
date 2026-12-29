@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import type { Prisma } from "@/app/generated/prisma/client";
+import { Prisma } from "@/app/generated/prisma/client";
 import { currentEnrollmentSelect, enrollmentSelectForTerm, withEnrollmentView } from "@/repositories/enrollment-view";
 
 const publicUserSelectBase = {
@@ -619,30 +619,36 @@ export async function findUserIdsByLatestEnrollment(filter: {
   yearLevel?: number;
   section?: string;
 }) {
-  const enrollments = await prisma.studentEnrollment.findMany({
-    where: { user: { role: "STUDENT", isActive: true } },
-    orderBy: [
-      { userId: "asc" },
-      { academicTerm: { academicYear: "desc" } },
-      { academicTerm: { semester: "desc" } },
-    ],
-    select: {
-      userId: true,
-      branch: { select: { name: true } },
-      classGroup: { select: { yearLevel: true, section: true } },
-    },
-  });
-  const latestByUser = new Map<string, (typeof enrollments)[number]>();
-  for (const enrollment of enrollments) {
-    if (!latestByUser.has(enrollment.userId)) latestByUser.set(enrollment.userId, enrollment);
-  }
-  return [...latestByUser]
-    .filter(([, enrollment]) =>
-      (!filter.branchName || enrollment.branch.name === filter.branchName) &&
-      (filter.yearLevel === undefined || enrollment.classGroup.yearLevel === filter.yearLevel) &&
-      (filter.section === undefined || enrollment.classGroup.section === filter.section),
-    )
-    .map(([userId]) => userId);
+  const rows = await prisma.$queryRaw<Array<{ userId: string }>>(Prisma.sql`
+    SELECT latest."userId"
+    FROM (
+      SELECT DISTINCT ON (se."userId")
+        se."userId",
+        b."name" AS "branchName",
+        cg."yearLevel",
+        cg."section"
+      FROM "StudentEnrollment" se
+      JOIN "User" u ON u."id" = se."userId"
+      JOIN "AcademicTerm" at ON at."id" = se."academicTermId"
+      JOIN "Branch" b ON b."id" = se."branchId"
+      JOIN "ClassGroup" cg ON cg."id" = se."classGroupId"
+      WHERE u."role" = 'STUDENT'
+        AND u."isActive" = true
+      ORDER BY
+        se."userId",
+        at."academicYear" DESC,
+        at."semester" DESC,
+        se."id" DESC
+    ) latest
+    WHERE (CAST(${filter.branchName ?? null} AS text) IS NULL
+      OR latest."branchName" = ${filter.branchName ?? null})
+      AND (CAST(${filter.yearLevel ?? null} AS integer) IS NULL
+      OR latest."yearLevel" = ${filter.yearLevel ?? null})
+      AND (CAST(${filter.section ?? null} AS text) IS NULL
+      OR latest."section" = ${filter.section ?? null})
+  `);
+
+  return rows.map((row) => row.userId);
 }
 
 export function listStudentUsersForImport(identifiers: string[]) {

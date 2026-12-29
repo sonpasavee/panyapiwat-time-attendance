@@ -80,7 +80,15 @@ export async function checkIn(
   const now = new Date();
   const workDate = bangkokWorkDate(now);
 
-  const leave = await findLeaveCoveringDate(userId, workDate);
+  const [leave, openShift, activeTerm] = await Promise.all([
+    findLeaveCoveringDate(userId, workDate),
+    findLatestOpenAttendance(
+      userId,
+      new Date(now.getTime() - MAX_OPEN_SHIFT_MS),
+    ),
+    findActiveAcademicTerm(),
+  ]);
+
   if (leave) {
     throw new ApiError(
       409,
@@ -89,10 +97,6 @@ export async function checkIn(
     );
   }
 
-  const openShift = await findLatestOpenAttendance(
-    userId,
-    new Date(now.getTime() - MAX_OPEN_SHIFT_MS),
-  );
   if (openShift) {
     throw new ApiError(
       409,
@@ -101,7 +105,6 @@ export async function checkIn(
     );
   }
 
-  const activeTerm = await findActiveAcademicTerm();
   const termDateError = activeTerm
     ? checkInTermDateError(workDate, activeTerm)
     : null;

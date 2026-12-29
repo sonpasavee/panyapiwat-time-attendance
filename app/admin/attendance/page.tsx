@@ -19,9 +19,6 @@ import Pager from "../../components/pager";
 import AttendanceManager, { type AttendanceRow } from "./attendance-manager";
 import "./admin-attendance.css";
 
-// 250 คน × 31 วัน = 7,750 แถวต่อเดือน เผื่อพื้นที่สำหรับ export ทั้งหมดตาม filter
-const CSV_EXPORT_LIMIT = 20_000;
-
 type SearchParams = {
   q?: string | string[];
   shopCode?: string | string[];
@@ -55,26 +52,6 @@ const monthLongFmt = new Intl.DateTimeFormat("th-TH", {
   month: "long",
   year: "numeric",
 });
-
-const dayNum = new Intl.DateTimeFormat("th-TH", {
-  timeZone: "Asia/Bangkok",
-  day: "numeric",
-});
-const monthShort = new Intl.DateTimeFormat("th-TH", {
-  timeZone: "Asia/Bangkok",
-  month: "short",
-});
-const timeFmt = new Intl.DateTimeFormat("th-TH", {
-  timeZone: "Asia/Bangkok",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-const STATUS_LABEL: Record<Exclude<StatusFilter, "">, string> = {
-  complete: "ครบ",
-  working: "กำลังทำงาน",
-  missed: "ไม่ได้เช็กเอาท์",
-};
 
 export default async function AdminAttendancePage({
   searchParams,
@@ -141,8 +118,7 @@ export default async function AdminAttendancePage({
   });
 
   // ดึงทั้งเดือน (ไม่แตะ service เดิม) แล้วกรองสถานะ + แบ่งหน้าในเพจ
-  const [pageResult, stats, shopCodes, classGroupOptions, exportResult] =
-    await Promise.all([
+  const [pageResult, stats, shopCodes, classGroupOptions] = await Promise.all([
       listAdminAttendance(
         where,
         (page - 1) * effectivePageSize,
@@ -153,13 +129,6 @@ export default async function AdminAttendancePage({
       getAdminAttendanceStats(baseWhere, todayDate),
       listShopCodes(academicTermId),
       listClassGroupFilters(academicTermId),
-      listAdminAttendance(
-        where,
-        0,
-        CSV_EXPORT_LIMIT,
-        filters.sort ?? "desc",
-        academicTermId,
-      ),
     ]);
 
   const totalPages = Math.max(1, Math.ceil(pageResult.total / effectivePageSize));
@@ -204,26 +173,6 @@ export default async function AdminAttendancePage({
       shopCode: item.user.shopCode,
     },
   }));
-
-  const csvRows = exportResult.items.map((item) => {
-    const d = item.workDate;
-    const date = `${dayNum.format(d)} ${monthShort.format(d)}`;
-    const time = (v: Date | null) => (v ? timeFmt.format(v) : "–");
-    const h =
-      item.workMinutes != null
-        ? `${Math.floor(item.workMinutes / 60)} ชม. ${item.workMinutes % 60} น.`
-        : "–";
-    return [
-      `${item.user.firstName} ${item.user.lastName}`,
-      item.user.studentId ?? "–",
-      item.user.shopCode ?? "–",
-      date,
-      time(item.checkInAt),
-      time(item.checkOutAt),
-      h,
-      STATUS_LABEL[statusOf(item)],
-    ];
-  });
 
   const linkBase: Record<string, string> = {
     month: String(month),
@@ -285,8 +234,6 @@ export default async function AdminAttendancePage({
       academicTermId={academicTermId ?? ""}
       stats={stats}
       status={status}
-      csvRows={csvRows}
-      csvFilename={`การลงเวลา_${filters.startDate && filters.endDate ? `${filters.startDate}_${filters.endDate}` : `${year}-${String(month).padStart(2, "0")}`}.csv`}
       pager={
         <Pager
           pathname="/admin/attendance"

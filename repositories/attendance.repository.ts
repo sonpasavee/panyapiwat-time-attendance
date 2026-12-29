@@ -164,12 +164,15 @@ export function countAttendance(where: Prisma.AttendanceWhereInput) {
 
 export async function countCheckOutMoods(where: Prisma.AttendanceWhereInput) {
   const checkedOutWhere = { AND: [where, { checkOutAt: { not: null } }] } satisfies Prisma.AttendanceWhereInput;
-  const [good, neutral, notGood, noMood] = await Promise.all([
-    prisma.attendance.count({ where: { AND: [checkedOutWhere, { checkOutMood: "GOOD" }] } }),
-    prisma.attendance.count({ where: { AND: [checkedOutWhere, { checkOutMood: "NEUTRAL" }] } }),
-    prisma.attendance.count({ where: { AND: [checkedOutWhere, { checkOutMood: "NOT_GOOD" }] } }),
-    prisma.attendance.count({ where: { AND: [checkedOutWhere, { checkOutMood: null }] } }),
-  ]);
+  const rows = await prisma.attendance.groupBy({
+    by: ["checkOutMood"],
+    where: checkedOutWhere,
+    _count: { _all: true },
+  });
+  const good = rows.find((row) => row.checkOutMood === "GOOD")?._count._all ?? 0;
+  const neutral = rows.find((row) => row.checkOutMood === "NEUTRAL")?._count._all ?? 0;
+  const notGood = rows.find((row) => row.checkOutMood === "NOT_GOOD")?._count._all ?? 0;
+  const noMood = rows.find((row) => row.checkOutMood === null)?._count._all ?? 0;
   return { good, neutral, notGood, noMood, answered: good + neutral + notGood };
 }
 

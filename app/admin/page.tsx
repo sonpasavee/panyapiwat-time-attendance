@@ -13,10 +13,10 @@ import {
   listAdminAttendance,
 } from "@/services/attendance.service";
 import {
-  buildAdminMoneyFilter,
+  buildAdminMoneyFilterForRange,
   sumAdminMoneyEntries,
 } from "@/services/money-tracker.service";
-import { getMonthlyReportOverview, type MonthlyRow } from "@/services/admin-report.service";
+import { getTermDashboardOverview } from "@/services/admin-report.service";
 import { amountToCents } from "@/services/money-tracker.logic";
 import { defaultAcademicTermId } from "@/services/academic-term.logic";
 import { CHECK_OUT_MOOD_OPTIONS } from "@/lib/check-out-mood";
@@ -31,6 +31,7 @@ type SearchParams = {
   academicTermId?: string | string[];
   gradeLevel?: string | string[];
   section?: string | string[];
+  page?: string | string[];
 };
 
 function first(value: string | string[] | undefined) {
@@ -91,6 +92,10 @@ export default async function AdminOverviewPage({
   const gradeLevel = gradeRaw && /^\d+$/.test(gradeRaw) ? Number(gradeRaw) : undefined;
   const section = first(params.section)?.trim() || "";
   const status = first(params.status)?.trim() || "all";
+  const requestedPage = Number(first(params.page));
+  const noAttendancePage = status === "not" && Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const noAttendancePageSize = status === "not" ? 20 : 6;
+  const noAttendanceOffset = status === "not" ? (noAttendancePage - 1) * noAttendancePageSize : 0;
 
   const termStartKey = selectedTerm?.startDate?.toISOString().slice(0, 10);
   const termEndKey = selectedTerm?.endDate?.toISOString().slice(0, 10);
@@ -112,65 +117,43 @@ export default async function AdminOverviewPage({
     academicTermId,
   });
 
-  const [monthlyReports, termMoneyTotals, latestAttendance, shops, classGroupOptions, moodStats] = await Promise.all([
+  const [dashboardReport, termMoneyTotals, latestAttendance, shops, classGroupOptions, moodStats] = await Promise.all([
     reportFilter
-      ? Promise.all(months.map(({ month, year }) => getMonthlyReportOverview(month, year, reportFilter)))
+      && termRange
+      ? getTermDashboardOverview(reportFilter, termRange, { noAttendanceOffset, noAttendanceLimit: noAttendancePageSize })
+      : Promise.resolve(null),
+    termRange
+      ? sumAdminMoneyEntries(
+          await buildAdminMoneyFilterForRange(termRange, {
+            academicTermId,
+            shopCode: shopCode || undefined,
+            gradeLevel,
+            section: section || undefined,
+          }),
+        )
       : Promise.resolve([]),
-    Promise.all(months.map(async ({ month, year }) => sumAdminMoneyEntries(
-      await buildAdminMoneyFilter(month, year, {
-        academicTermId,
-        shopCode: shopCode || undefined,
-        gradeLevel,
-        section: section || undefined,
-      }),
-    ))).then((rows) => rows.flat()),
-    listAdminAttendance(
-      await buildAdminAttendanceFilter({
-        ...(termRange ? { monthRange: termRange } : {}),
-        shopCode,
-        gradeLevel,
-        section,
-        academicTermId,
-      }),
-      0,
-      5,
-      "desc",
-      academicTermId,
-    ),
+    listAdminAttendance(moodWhere, 0, 5, "desc", academicTermId),
     listShopCodes(academicTermId),
     listClassGroupFilters(academicTermId),
     getAdminCheckOutMoodStats(moodWhere),
   ]);
   const shopOptions = shops.map((row) => row);
 
-  const studentSummaries = new Map<string, MonthlyRow>();
-  for (const report of monthlyReports) {
-    for (const row of report.rows) {
-      const previous = studentSummaries.get(row.user.id);
-      if (previous) {
-        previous.attendanceDays += row.attendanceDays;
-        previous.completeDays += row.completeDays;
-        previous.leaveDays += row.leaveDays;
-        previous.totalMinutes += row.totalMinutes;
-      } else {
-        studentSummaries.set(row.user.id, { ...row });
-      }
-    }
-  }
-  const termStudents = [...studentSummaries.values()];
-  const studentsWithAttendance = termStudents.filter((student) => student.attendanceDays > 0);
-  const studentsWithoutAttendance = termStudents.filter((student) => student.attendanceDays === 0);
-  const totalAttendanceDays = termStudents.reduce((sum, student) => sum + student.attendanceDays, 0);
-  const totalCompleteDays = termStudents.reduce((sum, student) => sum + student.completeDays, 0);
-  const totalLeaveDays = termStudents.reduce((sum, student) => sum + student.leaveDays, 0);
-  const totalMinutes = termStudents.reduce((sum, student) => sum + student.totalMinutes, 0);
+  const studentCount = dashboardReport?.studentCount ?? 0;
+  const studentsWithAttendanceCount = dashboardReport?.studentsWithAttendanceCount ?? 0;
+  const studentsWithoutAttendanceCount = dashboardReport?.noAttendanceCount ?? 0;
+  const visibleStudentsWithoutAttendance = dashboardReport?.noAttendanceStudents ?? [];
+  const totalAttendanceDays = dashboardReport?.totalAttendanceDays ?? 0;
+  const totalCompleteDays = dashboardReport?.totalCompleteDays ?? 0;
+  const totalLeaveDays = dashboardReport?.totalLeaveDays ?? 0;
+  const totalMinutes = dashboardReport?.totalMinutes ?? 0;
   const totalHours = (totalMinutes / 60).toLocaleString("th-TH", { maximumFractionDigits: 1 });
-  const attendanceRate = termStudents.length
-    ? `${((studentsWithAttendance.length / termStudents.length) * 100).toFixed(1)}%`
+  const attendanceRate = studentCount
+    ? `${((studentsWithAttendanceCount / studentCount) * 100).toFixed(1)}%`
     : "0.0%";
-  const monthlyAttendanceCounts = months.map((month, index) => ({
+  const monthlyAttendanceCounts = months.map((month) => ({
     ...month,
-    attendanceDays: monthlyReports[index]?.rows.reduce((sum, row) => sum + row.attendanceDays, 0) ?? 0,
+    attendanceDays: dashboardReport?.monthlyAttendanceCounts.get(month.key) ?? 0,
   }));
 
   let inCents = 0;
@@ -183,11 +166,16 @@ export default async function AdminOverviewPage({
   const spentCents = inCents - outCents;
   const spentPct = inCents === 0 ? 0 : Math.max(0, Math.round((spentCents / inCents) * 100));
   const currency = (cents: number) => `฿${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const formatHours = (minutes: number) => `${Math.floor(minutes / 60).toLocaleString("th-TH")} ชม. ${minutes % 60} น.`;
   const maxMonthlyAttendanceDays = Math.max(...monthlyAttendanceCounts.map((month) => month.attendanceDays), 1);
-  const visibleStudentsWithoutAttendance = status === "not"
-    ? studentsWithoutAttendance
-    : studentsWithoutAttendance.slice(0, 6);
+  const noAttendancePageCount = Math.max(1, Math.ceil(studentsWithoutAttendanceCount / noAttendancePageSize));
+  const noAttendanceUrl = (page: number) => `/admin?${new URLSearchParams({
+    ...(academicTermId ? { academicTermId } : {}),
+    ...(shopCode ? { shopCode } : {}),
+    ...(gradeLevel ? { gradeLevel: String(gradeLevel) } : {}),
+    ...(section ? { section } : {}),
+    status: "not",
+    ...(page > 1 ? { page: String(page) } : {}),
+  })}#no-attendance-list`;
   const termLabel = selectedTerm
     ? `ภาค ${selectedTerm.semester}/${selectedTerm.academicYear}`
     : "ทุกเทอม";
@@ -226,22 +214,13 @@ export default async function AdminOverviewPage({
             title="ส่งออกภาพรวม"
             filenamePrefix="ภาพรวม"
             filters={{ shopCode, ...(gradeLevel ? { gradeLevel: String(gradeLevel) } : {}), section }}
-            filename={`overview-${academicTermId ?? "all-terms"}.csv`}
-            headers={["นักศึกษา", "วันฝึก", "วันเช็กเอาต์", "ชั่วโมงที่บันทึก", "วันลา"]}
-            rows={termStudents.map((student) => [
-              `${student.user.firstName} ${student.user.lastName}`,
-              String(student.attendanceDays),
-              String(student.completeDays),
-              formatHours(student.totalMinutes),
-              String(student.leaveDays),
-            ])}
           />
         </div>
       </header>
 
       <section className="ov-stat-grid" aria-label={`สรุปข้อมูลตลอด ${termLabel}`}>
-        <article className="card ov-stat" data-tone="slate"><span className="ov-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" /></svg></span><div><span>นักศึกษาในเทอม</span><strong>{hasTermRange ? termStudents.length : "—"}</strong><small>ตามตัวกรองที่เลือก</small></div></article>
-        <article className="card ov-stat" data-tone="green"><span className="ov-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></svg></span><div><span>มีประวัติเข้าฝึก</span><strong>{hasTermRange ? studentsWithAttendance.length : "—"}</strong><small>{hasTermRange ? `${attendanceRate} ของนักศึกษา` : "กำหนดช่วงเทอมก่อน"}</small></div></article>
+        <article className="card ov-stat" data-tone="slate"><span className="ov-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0-0-8 4 4 0 0 0 0 8Z" /></svg></span><div><span>นักศึกษาในเทอม</span><strong>{hasTermRange ? studentCount : "—"}</strong><small>ตามตัวกรองที่เลือก</small></div></article>
+        <article className="card ov-stat" data-tone="green"><span className="ov-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></svg></span><div><span>มีประวัติเข้าฝึก</span><strong>{hasTermRange ? studentsWithAttendanceCount : "—"}</strong><small>{hasTermRange ? `${attendanceRate} ของนักศึกษา` : "กำหนดช่วงเทอมก่อน"}</small></div></article>
         <article className="card ov-stat" data-tone="blue"><span className="ov-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg></span><div><span>วันฝึกทั้งหมด</span><strong>{hasTermRange ? totalAttendanceDays.toLocaleString("th-TH") : "—"}</strong><small>รายการลงเวลาในเทอม</small></div></article>
         <article className="card ov-stat" data-tone="purple"><span className="ov-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span><div><span>ชั่วโมงฝึกสะสม</span><strong>{hasTermRange ? totalHours : "—"}</strong><small>ชั่วโมง · เช็กเอาต์แล้ว</small></div></article>
         <article className="card ov-stat" data-tone="orange"><span className="ov-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M5 8h14M7 8l-4 8h8L7 8Zm10 0-4 8h8l-4-8Z" /></svg></span><div><span>วันลา / วันหยุด</span><strong>{hasTermRange ? totalLeaveDays.toLocaleString("th-TH") : "—"}</strong><small>นับวันลาไม่ซ้ำในเทอม</small></div></article>
@@ -274,13 +253,13 @@ export default async function AdminOverviewPage({
         <section className="card ov-analytics" aria-label="ภาพรวมการเข้าฝึกในเทอมที่เลือก">
           <div className="ov-section-title"><div><h2>ภาพรวมการเข้าฝึกในเทอมนี้</h2><p>{termRangeLabel}</p></div><span>{hasTermRange ? `${attendanceRate} มีประวัติเข้าฝึก` : "ยังไม่มีช่วงเทอม"}</span></div>
           {hasTermRange ? <>
-            <div className="ov-status-bar" role="img" aria-label={`มีประวัติเข้าฝึก ${studentsWithAttendance.length} คน และยังไม่มีรายการลงเวลา ${studentsWithoutAttendance.length} คน`}>
-              <span className="working" style={{ width: `${termStudents.length ? studentsWithAttendance.length / termStudents.length * 100 : 0}%` }} />
-              <span className="absent" style={{ width: `${termStudents.length ? studentsWithoutAttendance.length / termStudents.length * 100 : 0}%` }} />
+            <div className="ov-status-bar" role="img" aria-label={`มีประวัติเข้าฝึก ${studentsWithAttendanceCount} คน และยังไม่มีรายการลงเวลา ${studentsWithoutAttendanceCount} คน`}>
+              <span className="working" style={{ width: `${studentCount ? studentsWithAttendanceCount / studentCount * 100 : 0}%` }} />
+              <span className="absent" style={{ width: `${studentCount ? studentsWithoutAttendanceCount / studentCount * 100 : 0}%` }} />
             </div>
             <div className="ov-status-legend">
-              <span><i className="working" />มีประวัติเข้าฝึก <b>{studentsWithAttendance.length}</b></span>
-              <span><i className="absent" />ยังไม่มีรายการลงเวลา <b>{studentsWithoutAttendance.length}</b></span>
+              <span><i className="working" />มีประวัติเข้าฝึก <b>{studentsWithAttendanceCount}</b></span>
+              <span><i className="absent" />ยังไม่มีรายการลงเวลา <b>{studentsWithoutAttendanceCount}</b></span>
               <span className="ov-term-total">เช็กเอาต์แล้ว {totalCompleteDays.toLocaleString("th-TH")} วัน</span>
             </div>
             <div className="ov-chart-heading"><h3>วันฝึกแยกรายเดือน</h3><span>จำนวนรายการลงเวลา</span></div>
@@ -309,7 +288,7 @@ export default async function AdminOverviewPage({
 
       <div className="ov-bottom-grid">
         <section id="no-attendance-list" className="card ov-table-card" aria-label="นักศึกษาที่ยังไม่มีรายการลงเวลาในเทอมนี้">
-          <div className="ov-section-title"><h2>นักศึกษาที่ยังไม่มีรายการลงเวลาในเทอมนี้</h2><Link href={`/admin?${new URLSearchParams({ ...(academicTermId ? { academicTermId } : {}), ...(shopCode ? { shopCode } : {}), status: "not" })}#no-attendance-list`}>ดู {studentsWithoutAttendance.length} คน →</Link></div>
+          <div className="ov-section-title"><h2>นักศึกษาที่ยังไม่มีรายการลงเวลาในเทอมนี้</h2>{status === "not" ? <span>หน้า {noAttendancePage}/{noAttendancePageCount}</span> : <Link href={noAttendanceUrl(1)}>ดู {studentsWithoutAttendanceCount} คน →</Link>}</div>
           {visibleStudentsWithoutAttendance.length ? <div className="ov-table-scroll"><table className="ov-compact-table">
             <thead><tr><th>ชื่อ–นามสกุล</th><th>รหัสนักศึกษา</th><th>สาขา</th><th>ชั้นปี</th><th>วันฝึก</th></tr></thead>
             <tbody>{visibleStudentsWithoutAttendance.map((student) => <tr key={student.user.id}>
@@ -317,6 +296,10 @@ export default async function AdminOverviewPage({
               <td>{student.user.studentId ?? "–"}</td><td>{student.user.shopCode ?? "–"}</td><td>{student.user.yearLevel ?? "–"}</td><td><span className="ov-mini-badge">ยังไม่มีข้อมูล</span></td>
             </tr>)}</tbody>
           </table></div> : <p className="ov-empty">{hasTermRange ? "นักศึกษาทุกคนมีรายการลงเวลาแล้ว" : "กำหนดช่วงเทอมเพื่อแสดงรายชื่อ"}</p>}
+          {status === "not" && noAttendancePageCount > 1 ? <nav aria-label="หน้ารายชื่อนักศึกษาที่ยังไม่มีรายการลงเวลา" className="ov-pagination">
+            {noAttendancePage > 1 ? <Link href={noAttendanceUrl(noAttendancePage - 1)}>← ก่อนหน้า</Link> : <span>← ก่อนหน้า</span>}
+            {noAttendancePage < noAttendancePageCount ? <Link href={noAttendanceUrl(noAttendancePage + 1)}>ถัดไป →</Link> : <span>ถัดไป →</span>}
+          </nav> : null}
         </section>
 
         <section className="card ov-latest" aria-label="รายการลงเวลาล่าสุดในเทอม">

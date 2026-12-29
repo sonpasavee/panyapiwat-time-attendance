@@ -134,8 +134,18 @@ export default async function AdminReportsPage({
   const filter = { academicTermId: termId, ...(q ? { q } : {}), ...(shopCode ? { shopCode } : {}), ...(gradeLevel ? { gradeLevel } : {}), ...(section ? { section } : {}) };
 
   const [daily, monthly, shops, classGroupOptions] = await Promise.all([
-    getDailyReport(date, filter),
-    getMonthlyReportOverview(month, year, filter),
+    view === "daily"
+      ? getDailyReport(date, filter)
+      : Promise.resolve({
+          rows: [],
+          totals: { checkedIn: 0, total: 0, complete: 0, notCheckedOut: 0, totalMinutes: 0, averageMinutes: 0 },
+        }),
+    view === "monthly"
+      ? getMonthlyReportOverview(month, year, filter)
+      : Promise.resolve({
+          rows: [],
+          totals: { total: 0, totalMinutes: 0, completeDays: 0, averageMinutes: 0 },
+        }),
     listActiveShopCodes(termId),
     listClassGroupFilters(termId),
   ]);

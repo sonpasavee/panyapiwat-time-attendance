@@ -1,14 +1,7 @@
-import { redirect } from "next/navigation";
-
-import { currentUser } from "@/lib/auth";
 import LoginForm from "../components/login-form";
 import "./login.css";
 
-export default async function LoginPage() {
-  const user = await currentUser();
-  if (user?.role === "ADMIN") redirect("/admin");
-  if (user?.role === "STUDENT") redirect("/student");
-
+export default function LoginPage() {
   return (
     <main className="login-page">
       <div className="login-content">

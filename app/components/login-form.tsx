@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useFeedback } from "./feedback";
 import { LoadingSpinner } from "./loading-spinner";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -13,6 +13,25 @@ export default function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetch("/api/users/me", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const result = (await response.json()) as {
+          user?: { role?: "ADMIN" | "STUDENT" };
+        };
+        if (result.user?.role === "ADMIN") router.replace("/admin");
+        if (result.user?.role === "STUDENT") router.replace("/student");
+      })
+      .catch(() => {
+        // A 401 or a transient check failure leaves the login form usable.
+      });
+
+    return () => controller.abort();
+  }, [router]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
