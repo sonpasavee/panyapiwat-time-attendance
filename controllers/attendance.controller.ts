@@ -19,6 +19,7 @@ import { summarizeDailyMoney } from "@/services/money-tracker.logic";
 import {
   adminAttendanceQuerySchema,
   attendanceFieldsSchema,
+  checkOutMoodSchema,
   idSchema,
   monthYear,
   pagination,
@@ -101,8 +102,13 @@ export const checkOutController: RequestController = async (request) => {
       truemoneyAmount: form.get("truemoneyAmount") || undefined,
       note: form.get("note") || undefined,
     });
+    const mood = checkOutMoodSchema.safeParse(form.get("mood"));
+    if (!mood.success) {
+      throw new ApiError(400, "กรุณาเลือกอารมณ์ก่อนเช็กเอาท์", "VALIDATION_ERROR");
+    }
     const attendance = await checkOut(user.id, {
       image,
+      mood: mood.data,
       ...input,
     });
     return json({

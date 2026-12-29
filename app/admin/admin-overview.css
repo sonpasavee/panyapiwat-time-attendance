@@ -420,6 +420,14 @@
 .ov-filter-loading{display:inline-flex;min-height:28px;align-items:center;gap:6px;border-radius:8px;background:#eaf1ff;padding:0 9px;color:#1750b8;font-size:10px;font-weight:600;white-space:nowrap}
 .ov-filter-loading:empty{display:none}
 .ov-stat-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.ov-mood-summary{padding:14px;border-radius:18px}
+.ov-mood-summary .ov-section-title{margin-bottom:10px}
+.ov-mood-summary .ov-section-title p{margin:3px 0 0;color:#7b8ba3;font-size:9px}
+.ov-mood-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.ov-mood-item{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;border-radius:12px;padding:9px 11px;background:#f6f8fb;color:#0f1f3a}
+.ov-mood-item>span{font-size:21px}.ov-mood-item strong{font-size:11px}.ov-mood-item b{font-size:16px;font-variant-numeric:tabular-nums}
+.ov-mood-item.good{background:#e9f6eb;color:#287b32}.ov-mood-item.neutral{background:#fff7e6;color:#a56500}.ov-mood-item.not-good{background:#fff0ed;color:#bb4031}
+.ov-mood-missing{grid-column:1/-1;margin:0;color:#71819a;font-size:9px}
 .ov-stat{display:flex;min-width:0;min-height:74px;flex-direction:column;justify-content:center;padding:11px 13px}
 .ov-stat>span{color:#5b6b82;font-size:10px;font-weight:600}
 .ov-stat>strong{margin-top:2px;color:#0f1f3a;font-size:23px;font-weight:750;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -475,6 +483,7 @@
 @media(max-width:900px){.ov-main-grid,.ov-bottom-grid{grid-template-columns:minmax(0,1.45fr) minmax(210px,1fr)}}
 @media(max-width:768px){.ov-head{align-items:center}.ov-head-actions{width:auto;flex-wrap:nowrap}.ov-head-actions #ov-term{width:88px;min-width:75px;flex:none}.ov-head-actions #ov-shop{width:70px;min-width:60px;flex:none}.ov-head-actions>.btn{width:auto;flex:none}.ov-main-grid,.ov-bottom-grid{grid-template-columns:minmax(0,1.45fr) minmax(200px,1fr)}}
 @media(max-width:560px){.ov-head{align-items:flex-start}.ov-head-actions{width:100%;flex-wrap:wrap}.ov-head-actions .ov-shopselect{flex:1 1 120px}.ov-head-actions>.btn{flex:1 1 100%}.ov-main-grid,.ov-bottom-grid{grid-template-columns:minmax(0,1fr)}.ov-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ov-stat:last-child{grid-column:span 2}}
+@media(max-width:560px){.ov-mood-grid{grid-template-columns:minmax(0,1fr)}.ov-mood-missing{grid-column:auto}}
 
 /* Attendance dashboard inspired by the supplied reference. */
 .ov-dashboard{gap:18px}

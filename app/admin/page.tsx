@@ -9,6 +9,7 @@ import {
 import { getAcademicTerms, listShopCodes, listClassGroupFilters } from "@/services/user.service";
 import {
   buildAdminAttendanceFilter,
+  getAdminCheckOutMoodStats,
   listAdminAttendance,
 } from "@/services/attendance.service";
 import {
@@ -18,6 +19,7 @@ import {
 import { getMonthlyReportOverview, type MonthlyRow } from "@/services/admin-report.service";
 import { amountToCents } from "@/services/money-tracker.logic";
 import { defaultAcademicTermId } from "@/services/academic-term.logic";
+import { CHECK_OUT_MOOD_OPTIONS } from "@/lib/check-out-mood";
 
 import ExportCsvButton from "../components/export-csv-button";
 import ShopSelect from "./shop-select";
@@ -102,8 +104,15 @@ export default async function AdminOverviewPage({
   const reportFilter = academicTermId
     ? { academicTermId, includeInactive: true, shopCode: shopCode || undefined, gradeLevel, section: section || undefined }
     : null;
+  const moodWhere = await buildAdminAttendanceFilter({
+    ...(termRange ? { monthRange: termRange } : {}),
+    shopCode,
+    gradeLevel,
+    section,
+    academicTermId,
+  });
 
-  const [monthlyReports, termMoneyTotals, latestAttendance, shops, classGroupOptions] = await Promise.all([
+  const [monthlyReports, termMoneyTotals, latestAttendance, shops, classGroupOptions, moodStats] = await Promise.all([
     reportFilter
       ? Promise.all(months.map(({ month, year }) => getMonthlyReportOverview(month, year, reportFilter)))
       : Promise.resolve([]),
@@ -130,6 +139,7 @@ export default async function AdminOverviewPage({
     ),
     listShopCodes(academicTermId),
     listClassGroupFilters(academicTermId),
+    getAdminCheckOutMoodStats(moodWhere),
   ]);
   const shopOptions = shops.map((row) => row);
 
@@ -235,6 +245,29 @@ export default async function AdminOverviewPage({
         <article className="card ov-stat" data-tone="blue"><span className="ov-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg></span><div><span>วันฝึกทั้งหมด</span><strong>{hasTermRange ? totalAttendanceDays.toLocaleString("th-TH") : "—"}</strong><small>รายการลงเวลาในเทอม</small></div></article>
         <article className="card ov-stat" data-tone="purple"><span className="ov-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span><div><span>ชั่วโมงฝึกสะสม</span><strong>{hasTermRange ? totalHours : "—"}</strong><small>ชั่วโมง · เช็กเอาต์แล้ว</small></div></article>
         <article className="card ov-stat" data-tone="orange"><span className="ov-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M5 8h14M7 8l-4 8h8L7 8Zm10 0-4 8h8l-4-8Z" /></svg></span><div><span>วันลา / วันหยุด</span><strong>{hasTermRange ? totalLeaveDays.toLocaleString("th-TH") : "—"}</strong><small>นับวันลาไม่ซ้ำในเทอม</small></div></article>
+      </section>
+
+      <section className="card ov-mood-summary" aria-label={`ภาพรวมอารมณ์หลังทำงานตลอด ${termLabel}`}>
+        <div className="ov-section-title">
+          <div><h2>อารมณ์หลังทำงาน</h2><p>{termRangeLabel} · เจ้าหน้าที่ศูนย์การเรียนเป็นผู้เห็นคำตอบ</p></div>
+          <span>ตอบแล้ว {moodStats.answered.toLocaleString("th-TH")} รายการ</span>
+        </div>
+        <div className="ov-mood-grid">
+          {CHECK_OUT_MOOD_OPTIONS.map((mood) => {
+            const count = mood.value === "GOOD"
+              ? moodStats.good
+              : mood.value === "NEUTRAL"
+                ? moodStats.neutral
+                : moodStats.notGood;
+            const tone = mood.value === "GOOD" ? "good" : mood.value === "NEUTRAL" ? "neutral" : "not-good";
+            return <div className={`ov-mood-item ${tone}`} key={mood.value}>
+              <span aria-hidden="true">{mood.emoji}</span>
+              <strong>{mood.label}</strong>
+              <b>{count.toLocaleString("th-TH")}</b>
+            </div>;
+          })}
+          <p className="ov-mood-missing">ไม่มีข้อมูลอารมณ์: {moodStats.noMood.toLocaleString("th-TH")} รายการ (เช่น รายการก่อนเริ่มเก็บข้อมูล)</p>
+        </div>
       </section>
 
       <div className="ov-main-grid">

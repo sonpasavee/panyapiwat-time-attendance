@@ -103,6 +103,8 @@ export const attendanceFieldsSchema = z
     }
   });
 
+export const checkOutMoodSchema = z.enum(["GOOD", "NEUTRAL", "NOT_GOOD"]);
+
 // ============================================
 // 5. ID Schema
 // ============================================

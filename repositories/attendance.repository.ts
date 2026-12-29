@@ -162,6 +162,17 @@ export function countAttendance(where: Prisma.AttendanceWhereInput) {
   return prisma.attendance.count({ where });
 }
 
+export async function countCheckOutMoods(where: Prisma.AttendanceWhereInput) {
+  const checkedOutWhere = { AND: [where, { checkOutAt: { not: null } }] } satisfies Prisma.AttendanceWhereInput;
+  const [good, neutral, notGood, noMood] = await Promise.all([
+    prisma.attendance.count({ where: { AND: [checkedOutWhere, { checkOutMood: "GOOD" }] } }),
+    prisma.attendance.count({ where: { AND: [checkedOutWhere, { checkOutMood: "NEUTRAL" }] } }),
+    prisma.attendance.count({ where: { AND: [checkedOutWhere, { checkOutMood: "NOT_GOOD" }] } }),
+    prisma.attendance.count({ where: { AND: [checkedOutWhere, { checkOutMood: null }] } }),
+  ]);
+  return { good, neutral, notGood, noMood, answered: good + neutral + notGood };
+}
+
 export function countMonthlyAttendanceDays(range: {
   gte: Date;
   lt: Date;

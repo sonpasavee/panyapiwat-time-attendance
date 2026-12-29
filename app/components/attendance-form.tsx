@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
+import { CHECK_OUT_MOOD_OPTIONS } from "@/lib/check-out-mood";
 import { useFeedback } from "./feedback";
 import { LoadingSpinner } from "./loading-spinner";
 
@@ -58,7 +59,10 @@ export default function AttendanceForm({
   const [photoUrl, setPhotoUrl] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showMoodDialog, setShowMoodDialog] = useState(false);
+  const [selectedMood, setSelectedMood] = useState<"GOOD" | "NEUTRAL" | "NOT_GOOD" | "" >("");
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const isCheckIn = action === "check-in";
 
@@ -73,15 +77,12 @@ export default function AttendanceForm({
     );
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-
-    const formData = new FormData(event.currentTarget);
+  async function submitAttendance(formData: FormData) {
     const cash = String(formData.get("cashAmount") ?? "").trim();
     const truemoney = String(formData.get("truemoneyAmount") ?? "").trim();
     if (!cash && !truemoney) {
       setError("กรุณากรอกเงินสดหรือ TrueMoney อย่างน้อยหนึ่งช่อง");
+      setShowMoodDialog(false);
       return;
     }
 
@@ -108,8 +109,26 @@ export default function AttendanceForm({
     }
   }
 
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    if (isCheckIn) {
+      await submitAttendance(new FormData(event.currentTarget));
+      return;
+    }
+    setShowMoodDialog(true);
+  }
+
+  async function confirmCheckOut() {
+    if (!selectedMood || !formRef.current) return;
+    const formData = new FormData(formRef.current);
+    formData.set("mood", selectedMood);
+    setShowMoodDialog(false);
+    await submitAttendance(formData);
+  }
+
   return (
-    <form onSubmit={handleSubmit} className={compact ? "attendance-compact-form" : "mt-4 flex flex-col gap-4"}>
+    <form ref={formRef} onSubmit={handleSubmit} className={compact ? "attendance-compact-form" : "mt-4 flex flex-col gap-4"}>
       <div className={compact ? "grid grid-cols-2 gap-3" : "grid gap-5 sm:grid-cols-2"}>
         <div className={compact ? "col-span-2" : ""}>
           <div className={compact ? "attendance-compact-photo-heading" : ""}>
@@ -264,6 +283,33 @@ export default function AttendanceForm({
             ? "ยืนยันเช็กอิน"
             : "ยืนยันเช็กเอาท์"}
       </button>
+      {showMoodDialog && (
+        <div className="checkout-mood-backdrop">
+          <section className="checkout-mood-dialog" role="dialog" aria-modal="true" aria-labelledby="checkout-mood-title" aria-describedby="checkout-mood-description">
+            <button type="button" className="checkout-mood-close" aria-label="กลับไปแก้ไขข้อมูลเช็กเอาท์" onClick={() => setShowMoodDialog(false)}>×</button>
+            <h2 id="checkout-mood-title">วันนี้ทำงานรู้สึกอย่างไร</h2>
+            <p id="checkout-mood-description">เลือกได้ 1 อย่าง · เจ้าหน้าที่ศูนย์การเรียนเป็นผู้เห็นคำตอบ</p>
+            <div className="checkout-mood-options" role="radiogroup" aria-label="อารมณ์หลังทำงาน">
+              {CHECK_OUT_MOOD_OPTIONS.map((mood) => (
+                <button
+                  key={mood.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedMood === mood.value}
+                  className={`checkout-mood-option mood-${mood.value.toLowerCase()}${selectedMood === mood.value ? " selected" : ""}`}
+                  onClick={() => setSelectedMood(mood.value)}
+                >
+                  <span className="checkout-mood-face" aria-hidden="true">{mood.emoji}</span>
+                  <strong>{mood.label}</strong>
+                </button>
+              ))}
+            </div>
+            <button type="button" className="checkout-mood-confirm" disabled={!selectedMood || isSubmitting} onClick={confirmCheckOut}>
+              {isSubmitting ? "กำลังบันทึก…" : "ยืนยันเช็กเอาท์"}
+            </button>
+          </section>
+        </div>
+      )}
     </form>
   );
 }

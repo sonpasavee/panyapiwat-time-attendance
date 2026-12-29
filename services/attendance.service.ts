@@ -4,6 +4,7 @@ import { findAcademicTermDateRange, findUserIdsByLatestEnrollment } from "@/repo
 import {
   checkoutAttendance,
   countAttendance,
+  countCheckOutMoods,
   countMonthlyAttendanceDays as countMonthlyAttendanceDaysRecord,
   createAttendance,
   findActiveAcademicTerm,
@@ -193,6 +194,7 @@ export async function checkOut(
   userId: string,
   input: {
     image: File;
+    mood: "GOOD" | "NEUTRAL" | "NOT_GOOD";
     note?: string;
     cashAmount?: string;
     truemoneyAmount?: string;
@@ -272,6 +274,7 @@ export async function checkOut(
         checkOutPhotoUrl: image.url,
         checkOutImagePublicId: image.publicId,
         checkOutNote: input.note,
+        checkOutMood: input.mood,
         workMinutes: Math.floor(
           (now.getTime() - openShift.checkInAt.getTime()) / 60000,
         ),
@@ -419,6 +422,10 @@ export async function getAdminAttendanceStats(
   ]);
 
   return { total, complete, working, missed };
+}
+
+export function getAdminCheckOutMoodStats(where: Prisma.AttendanceWhereInput) {
+  return countCheckOutMoods(where);
 }
 
 export async function getAdminAttendanceDailyStatuses(

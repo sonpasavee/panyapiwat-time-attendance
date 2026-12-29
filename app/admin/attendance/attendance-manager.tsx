@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 
 import { formatSpent } from "@/lib/format";
+import { getCheckOutMoodOption } from "@/lib/check-out-mood";
 import {
   amountToCents,
   centsToAmount,
@@ -43,6 +44,7 @@ type DetailAttendance = {
   workDate: string;
   checkInAt: string;
   checkOutAt: string | null;
+  checkOutMood: "GOOD" | "NEUTRAL" | "NOT_GOOD" | null;
   workMinutes: number | null;
   checkInPhotoUrl: string | null;
   checkOutPhotoUrl: string | null;
@@ -262,6 +264,7 @@ export default function AttendanceManager({
       ? "complete"
       : "working"
     : null;
+  const moodDisplay = getCheckOutMoodOption(detail?.checkOutMood);
 
   const statCards: Array<{
     key: StatusFilter;
@@ -617,6 +620,11 @@ export default function AttendanceManager({
                   <div className="att-workbox">
                     <span>เวลาทำงาน</span>
                     <strong>{fmtHours(detail.workMinutes) ?? (detailStatus === "working" ? "กำลังนับเวลา…" : "–")}</strong>
+                  </div>
+
+                  <div className="att-workbox">
+                    <span>อารมณ์หลังทำงาน</span>
+                    <strong>{moodDisplay ? <>{moodDisplay.label} <span aria-hidden="true">{moodDisplay.emoji}</span></> : "ไม่มีข้อมูลอารมณ์"}</strong>
                   </div>
 
                   <h3 className="m-0 mt-4 text-[15px] font-semibold">เงินส่วนตัววันนี้</h3>

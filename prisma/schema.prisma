@@ -29,6 +29,12 @@ enum MoneyDirection {
   OUT // เงินออก บันทึกตอนเช็กออก
 }
 
+enum CheckOutMood {
+  GOOD
+  NEUTRAL
+  NOT_GOOD
+}
+
 enum LeaveType {
   HOLIDAY // วันหยุด
   SICK    // ลาป่วย
@@ -154,6 +160,7 @@ model Attendance {
   checkOutPhotoUrl String?
   checkOutImagePublicId String?
   checkOutNote     String?
+  checkOutMood     CheckOutMood?
 
   workMinutes      Int?      // คำนวณตอนเช็กออก = checkOutAt - checkInAt (นาที)
 
