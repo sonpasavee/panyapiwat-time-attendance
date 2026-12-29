@@ -1,10 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useFeedback } from "./feedback";
+import { LoadingSpinner } from "./loading-spinner";
 import { useState, type FormEvent } from "react";
 
 export default function LoginForm() {
   const router = useRouter();
+  const feedback = useFeedback();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -28,8 +31,9 @@ export default function LoginForm() {
         setError(
           response.status === 401
             ? "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง กรุณาลองอีกครั้ง"
-            : result.error?.message || "เข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง",
+            : "เข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง",
         );
+        feedback.error("เข้าสู่ระบบไม่สำเร็จ", "กรุณาตรวจสอบชื่อผู้ใช้และรหัสผ่าน");
         return;
       }
 
@@ -37,6 +41,7 @@ export default function LoginForm() {
       router.refresh();
     } catch {
       setError("ไม่สามารถเชื่อมต่อระบบได้ กรุณาตรวจสอบเครือข่ายแล้วลองอีกครั้ง");
+      feedback.error("เข้าสู่ระบบไม่สำเร็จ", "เชื่อมต่อระบบไม่ได้ กรุณาตรวจสอบเครือข่ายแล้วลองอีกครั้ง");
     } finally {
       setIsSubmitting(false);
     }
@@ -96,7 +101,7 @@ export default function LoginForm() {
       {error && <p role="alert" className="login-error">{error}</p>}
 
       <button type="submit" disabled={isSubmitting} className="login-submit">
-        {isSubmitting ? "กำลังเข้าสู่ระบบ…" : "เข้าสู่ระบบ"}
+        {isSubmitting ? <><LoadingSpinner size={18} hideText label="กำลังเข้าสู่ระบบ" />กำลังเข้าสู่ระบบ…</> : "เข้าสู่ระบบ"}
       </button>
     </form>
   );

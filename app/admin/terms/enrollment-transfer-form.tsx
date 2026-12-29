@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition, type FormEvent } from "react";
 import { proposedPromotionYearLevel } from "@/services/academic-term.logic";
+import { useFeedback } from "../../components/feedback";
+import { LoadingSpinner } from "../../components/loading-spinner";
 
 export type TransferStudent = {
   id: string;
@@ -35,6 +37,7 @@ export default function EnrollmentTransferForm({
   sourceTerms, targetTerms, students, alreadyEnrolledUserIds,
 }: Props) {
   const router = useRouter();
+  const feedback = useFeedback();
   const [isTermPending, startTermTransition] = useTransition();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
@@ -146,17 +149,18 @@ export default function EnrollmentTransferForm({
       });
       const result = await response.json();
       if (!response.ok) {
-        setError(result.error?.message ?? "เพิ่มรายชื่อนักศึกษาไม่สำเร็จ");
+        feedback.error("เพิ่มนักศึกษาไม่สำเร็จ", "กรุณาตรวจสอบรายชื่อและลองอีกครั้ง");
         setIsConfirmOpen(false);
         return;
       }
-      setMessage(`${isAnnualPromotion ? "เลื่อนชั้น/เพิ่ม" : "เพิ่ม"} ${result.createdCount} คน ข้าม ${result.skippedCount} คน`);
+      feedback.success(`เพิ่มนักศึกษา ${result.createdCount} คนแล้ว`, result.skippedCount ? `ข้าม ${result.skippedCount} คนที่มีในเทอมแล้ว` : undefined);
+      setMessage("");
       setSelectedIds(new Set());
       setIsConfirmOpen(false);
       setIsPickerOpen(false);
       router.refresh();
     } catch {
-      setError("เชื่อมต่อระบบไม่ได้ กรุณาลองอีกครั้ง");
+      feedback.error("เพิ่มนักศึกษาไม่สำเร็จ", "เชื่อมต่อระบบไม่ได้ กรุณาตรวจสอบเครือข่ายแล้วลองอีกครั้ง");
       setIsConfirmOpen(false);
     } finally {
       setIsSubmitting(false);
@@ -210,7 +214,7 @@ export default function EnrollmentTransferForm({
               : "เลือกนักศึกษาจากเทอมก่อน แล้วเพิ่มเข้ามายังเทอมปลายทางได้ในครั้งเดียว"}
           </p>
         </div>
-        {isTermPending ? <span className="terms-picker-loading" role="status" aria-live="polite"><i aria-hidden="true" />กำลังโหลดข้อมูล...</span> : null}
+        {isTermPending ? <span className="terms-picker-loading"><LoadingSpinner size={14} hideText label="กำลังโหลดข้อมูล..." />กำลังโหลดข้อมูล...</span> : null}
       </div>
       <div className="terms-term-picker-wrap" aria-busy={isTermPending}>
       <div className="terms-term-pickers">
@@ -338,7 +342,7 @@ export default function EnrollmentTransferForm({
           ? `เสนอเลื่อนชั้น +1 จาก ${sourceTermLabel}; แก้ปี/ห้องรายคนได้ก่อนยืนยัน`
           : `คัดลอกสาขา ระดับชั้น และห้องจาก ${sourceTermLabel}`}</small></div>
         <button type="submit" className="terms-primary" disabled={isSubmitting || selectedStudents.length === 0}>
-          {isSubmitting ? "กำลังเพิ่ม..." : `เพิ่ม ${selectedStudents.length} คนเข้าเทอม`}</button></footer>
+          {isSubmitting ? <><LoadingSpinner size={18} hideText label="กำลังเพิ่มนักศึกษา" />กำลังเพิ่ม...</> : `เพิ่ม ${selectedStudents.length} คนเข้าเทอม`}</button></footer>
     </form>
     </section>
     </div> : null}
@@ -395,7 +399,7 @@ export default function EnrollmentTransferForm({
               onClick={() => setIsConfirmOpen(false)}>ยกเลิก</button>
             <button type="button" className="terms-primary" disabled={isSubmitting}
               onClick={() => void submitTransfer()}>
-              {isSubmitting ? "กำลังเพิ่ม..." : `ยืนยันเพิ่ม ${selectedStudents.length} คน`}
+              {isSubmitting ? <><LoadingSpinner size={18} hideText label="กำลังเพิ่มนักศึกษา" />กำลังเพิ่ม...</> : `ยืนยันเพิ่ม ${selectedStudents.length} คน`}
             </button>
           </footer>
         </section>

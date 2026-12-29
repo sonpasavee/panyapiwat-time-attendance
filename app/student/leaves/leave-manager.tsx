@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { diffDaysInclusive, rangeLabel, shortDate } from "./leave-dates";
+import { useFeedback } from "../../components/feedback";
+import { LoadingSpinner } from "../../components/loading-spinner";
 
 export type LeaveItem = {
   id: string;
@@ -68,13 +70,6 @@ const TYPE_META = {
 
 const REASON_CHIPS = ["ไม่สบาย", "ไปพบแพทย์", "ธุระครอบครัว", "อื่นๆ"];
 
-function readError(response: Response, fallback: string) {
-  return response
-    .json()
-    .then((body) => body?.error?.message ?? fallback)
-    .catch(() => fallback);
-}
-
 export default function LeaveManager({
   leaves,
   stats,
@@ -85,6 +80,7 @@ export default function LeaveManager({
   todayISO: string;
 }) {
   const router = useRouter();
+  const feedback = useFeedback();
   const [showForm, setShowForm] = useState(leaves.length === 0);
   const [leaveType, setLeaveType] = useState<"SICK" | "PERSONAL">("SICK");
   const [start, setStart] = useState("");
@@ -125,18 +121,21 @@ export default function LeaveManager({
         }),
       });
       if (!response.ok)
-        throw new Error(await readError(response, "บันทึกใบลาไม่สำเร็จ"));
+        throw new Error("บันทึกใบลาไม่สำเร็จ");
       const days = diffDaysInclusive(start, end);
       setSuccess(
         `${TYPE_META[leaveType].label} ${rangeLabel(start, end)} (${days} วัน) · ไม่ต้องรออนุมัติ`,
       );
+      feedback.success("ส่งใบลาแล้ว");
       setShowForm(false);
       setStart("");
       setEnd("");
       setReason("");
       router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "บันทึกใบลาไม่สำเร็จ");
+    } catch {
+      const message = "บันทึกใบลาไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง";
+      setError(message);
+      feedback.error("บันทึกใบลาไม่สำเร็จ", "กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง");
     } finally {
       setSaving(false);
     }
@@ -334,7 +333,7 @@ export default function LeaveManager({
               disabled={saving}
               onClick={submitLeave}
             >
-              {saving ? "กำลังบันทึก…" : "บันทึกใบลา"}
+              {saving ? <><LoadingSpinner size={18} hideText label="กำลังบันทึกใบลา" />กำลังบันทึก…</> : "บันทึกใบลา"}
             </button>
             <p className="muted mt-2.5 text-center text-[13px]">
               การลาไม่ต้องรออนุมัติ · ต้องการหยุดตามปฏิทิน? ไปที่เมนู

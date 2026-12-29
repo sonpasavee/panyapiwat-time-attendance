@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useFeedback } from "./feedback";
+import { LoadingSpinner } from "./loading-spinner";
 import "./term-export-modal.css";
 
 export type ExportTermOption = {
@@ -36,6 +38,7 @@ export default function TermExportModal({
   userId?: string;
   triggerLabel?: string;
 }) {
+  const feedback = useFeedback();
   const [open, setOpen] = useState(false);
   const [termId, setTermId] = useState(defaultTermId || terms[0]?.id || "");
   const [scope, setScope] = useState<"term" | "month">("term");
@@ -83,7 +86,7 @@ export default function TermExportModal({
       if (userId) params.set("userId", userId);
       const response = await fetch(`/api/admin/exports?${params.toString()}`);
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error?.message ?? "สร้างไฟล์ไม่สำเร็จ");
+      if (!response.ok) throw new Error("สร้างไฟล์ไม่สำเร็จ");
       const headers = result.headers as string[];
       const rows = result.rows as Array<Array<string | number>>;
       if (format === "csv") {
@@ -98,9 +101,11 @@ export default function TermExportModal({
         XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([headers, ...rows]), "ข้อมูล");
         XLSX.writeFile(workbook, filename);
       }
+      feedback.success("สร้างไฟล์ส่งออกแล้ว");
       setOpen(false);
-    } catch (downloadError) {
-      setError(downloadError instanceof Error ? downloadError.message : "สร้างไฟล์ไม่สำเร็จ");
+    } catch {
+      setError("สร้างไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง");
+      feedback.error("สร้างไฟล์ไม่สำเร็จ", "กรุณาตรวจสอบตัวกรองและลองอีกครั้ง");
     } finally {
       setBusy(false);
     }
@@ -125,7 +130,7 @@ export default function TermExportModal({
         </div></fieldset>
         <div className="term-export-filename">ชื่อไฟล์: {filename}</div>
         {error ? <p className="term-export-error" role="alert">{error}</p> : null}
-        <footer><button type="button" className="term-export-cancel" disabled={busy} onClick={() => setOpen(false)}>ยกเลิก</button><button type="button" className="term-export-download" disabled={busy || !selectedTerm} onClick={() => void download()}>{busy ? "กำลังสร้างไฟล์..." : "ดาวน์โหลดไฟล์"}</button></footer>
+        <footer><button type="button" className="term-export-cancel" disabled={busy} onClick={() => setOpen(false)}>ยกเลิก</button><button type="button" className="term-export-download" disabled={busy || !selectedTerm} onClick={() => void download()}>{busy ? <><LoadingSpinner size={18} hideText label="กำลังสร้างไฟล์" />กำลังสร้างไฟล์...</> : "ดาวน์โหลดไฟล์"}</button></footer>
       </section>
     </div>}
   </>;

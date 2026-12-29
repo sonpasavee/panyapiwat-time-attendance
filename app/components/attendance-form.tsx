@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
+import { useFeedback } from "./feedback";
+import { LoadingSpinner } from "./loading-spinner";
 
 type AttendanceFormProps = {
   action: "check-in" | "check-out";
@@ -50,6 +52,7 @@ export default function AttendanceForm({
   compact = false,
 }: AttendanceFormProps) {
   const router = useRouter();
+  const feedback = useFeedback();
   const [photoName, setPhotoName] = useState("");
   const [photoSize, setPhotoSize] = useState("");
   const [photoUrl, setPhotoUrl] = useState("");
@@ -89,16 +92,17 @@ export default function AttendanceForm({
         method: "POST",
         body: formData,
       });
-      const result = await response.json();
+      await response.json();
 
       if (!response.ok) {
-        setError(result.error?.message || "บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง");
+        feedback.error("บันทึกเวลาไม่สำเร็จ", "กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง");
         return;
       }
 
+      feedback.success(isCheckIn ? "บันทึกเวลาเข้าแล้ว" : "บันทึกเวลาออกแล้ว");
       router.refresh();
     } catch {
-      setError("ไม่สามารถเชื่อมต่อระบบได้ กรุณาลองอีกครั้ง");
+      feedback.error("บันทึกเวลาไม่สำเร็จ", "เชื่อมต่อระบบไม่ได้ กรุณาตรวจสอบเครือข่ายแล้วลองอีกครั้ง");
     } finally {
       setIsSubmitting(false);
     }
@@ -255,7 +259,7 @@ export default function AttendanceForm({
       >
         {!compact && <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
         {isSubmitting
-          ? "กำลังบันทึก…"
+          ? <><LoadingSpinner size={18} hideText label="กำลังบันทึกเวลา" />กำลังบันทึก…</>
           : isCheckIn
             ? "ยืนยันเช็กอิน"
             : "ยืนยันเช็กเอาท์"}

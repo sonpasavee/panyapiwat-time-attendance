@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ReactNode } from "react";
+import { ConfirmDialog, useFeedback } from "../../components/feedback";
+import { LoadingSpinner } from "../../components/loading-spinner";
 
 export type TermSetting = {
   id: string;
@@ -47,6 +49,7 @@ function TermControls({
   activeTermLabel?: string;
 }) {
   const router = useRouter();
+  const feedback = useFeedback();
   const [startDate, setStartDate] = useState(term.startDate ?? "");
   const [endDate, setEndDate] = useState(term.endDate ?? "");
   const [savedDates, setSavedDates] = useState({
@@ -54,6 +57,7 @@ function TermControls({
     endDate: term.endDate ?? "",
   });
   const [error, setError] = useState("");
+  const [dateFieldErrors, setDateFieldErrors] = useState<{ startDate?: string; endDate?: string }>({});
   const [message, setMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isActivating, setIsActivating] = useState(false);
@@ -88,11 +92,14 @@ function TermControls({
     setError("");
     setMessage("");
     if (!startDate || !endDate) {
-      setError("กรุณาระบุวันเริ่มและวันสิ้นสุดเทอม");
+      setDateFieldErrors({
+        startDate: startDate ? undefined : "กรุณาระบุวันเริ่มเทอม",
+        endDate: endDate ? undefined : "กรุณาระบุวันสิ้นสุดเทอม",
+      });
       return false;
     }
     if (startDate > endDate) {
-      setError("วันเริ่มเทอมต้องไม่อยู่หลังวันสิ้นสุดเทอม");
+      setDateFieldErrors({ startDate: "วันเริ่มต้องไม่อยู่หลังวันสิ้นสุดเทอม", endDate: "กรุณาเลือกช่วงวันที่ให้ถูกต้อง" });
       return false;
     }
     setIsSaving(true);
@@ -105,16 +112,17 @@ function TermControls({
           endDate: endDate || null,
         }),
       });
-      const result = await response.json();
+      await response.json();
       if (!response.ok) {
-        setError(result.error?.message ?? "บันทึกช่วงวันเทอมไม่สำเร็จ");
+        feedback.error("บันทึกวันที่ไม่สำเร็จ", "กรุณาตรวจสอบช่วงวันที่แล้วลองอีกครั้ง");
         return false;
       }
       setSavedDates({ startDate, endDate });
-      setMessage("บันทึกช่วงวันเทอมแล้ว");
+      setMessage("");
+      feedback.success(`บันทึกวันที่ของเทอม ${term.semester}/${term.academicYear} แล้ว`);
       return true;
     } catch {
-      setError("เชื่อมต่อระบบไม่ได้ กรุณาลองอีกครั้ง");
+      feedback.error("บันทึกวันที่ไม่สำเร็จ", "เชื่อมต่อระบบไม่ได้ กรุณาตรวจสอบเครือข่ายแล้วลองอีกครั้ง");
       return false;
     } finally {
       setIsSaving(false);
@@ -132,16 +140,16 @@ function TermControls({
         `/api/admin/academic-terms/${term.id}/activate`,
         { method: "POST" },
       );
-      const result = await response.json();
+      await response.json();
       if (!response.ok) {
-        setError(result.error?.message ?? "เปิดใช้เทอมไม่สำเร็จ");
+        feedback.error("เปิดใช้เทอมไม่สำเร็จ", "กรุณาตรวจสอบวันที่ของเทอมแล้วลองอีกครั้ง");
         return;
       }
-      setMessage(`เปิดใช้${termLabel(term)}แล้ว`);
+      feedback.success(`เปิดใช้เทอม ${term.semester}/${term.academicYear} แล้ว`);
       setIsActivateConfirmOpen(false);
       router.refresh();
     } catch {
-      setError("เชื่อมต่อระบบไม่ได้ กรุณาลองอีกครั้ง");
+      feedback.error("เปิดใช้เทอมไม่สำเร็จ", "เชื่อมต่อระบบไม่ได้ กรุณาตรวจสอบเครือข่ายแล้วลองอีกครั้ง");
     } finally {
       setIsActivating(false);
     }
@@ -159,9 +167,9 @@ function TermControls({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isActive: false }),
       });
-      const result = await response.json();
+      await response.json();
       if (!response.ok) {
-        setError(result.error?.message ?? "ปิดเทอมไม่สำเร็จ");
+        feedback.error("ปิดเทอมไม่สำเร็จ", "กรุณาลองอีกครั้ง หากยังพบปัญหาให้ติดต่อผู้ดูแลระบบ");
         return;
       }
       setStartDate(term.startDate ?? "");
@@ -170,11 +178,11 @@ function TermControls({
         startDate: term.startDate ?? "",
         endDate: term.endDate ?? "",
       });
-      setMessage(`ปิดการใช้งาน${termLabel(term)}แล้ว`);
+      feedback.success(`ปิดการใช้งานเทอม ${term.semester}/${term.academicYear} แล้ว`);
       setIsDeactivateConfirmOpen(false);
       router.refresh();
     } catch {
-      setError("เชื่อมต่อระบบไม่ได้ กรุณาลองอีกครั้ง");
+      feedback.error("ปิดเทอมไม่สำเร็จ", "เชื่อมต่อระบบไม่ได้ กรุณาตรวจสอบเครือข่ายแล้วลองอีกครั้ง");
     } finally {
       setIsDeactivating(false);
     }
@@ -198,13 +206,17 @@ function TermControls({
               <input
                 id={`term-start-${term.id}`}
                 type="date"
+                aria-invalid={Boolean(dateFieldErrors.startDate)}
+                aria-describedby={dateFieldErrors.startDate ? `term-start-error-${term.id}` : undefined}
                 value={startDate}
                 onChange={(event) => {
                   setStartDate(event.target.value);
+                  setDateFieldErrors(current => ({ ...current, startDate: undefined }));
                   setError("");
                   setMessage("");
                 }}
               />
+              {dateFieldErrors.startDate ? <small id={`term-start-error-${term.id}`} className="terms-field-error">{dateFieldErrors.startDate}</small> : null}
             </div>
             <span className="terms-date-arrow" aria-hidden="true">→</span>
             <div>
@@ -212,18 +224,22 @@ function TermControls({
               <input
                 id={`term-end-${term.id}`}
                 type="date"
+                aria-invalid={Boolean(dateFieldErrors.endDate)}
+                aria-describedby={dateFieldErrors.endDate ? `term-end-error-${term.id}` : undefined}
                 value={endDate}
                 onChange={(event) => {
                   setEndDate(event.target.value);
+                  setDateFieldErrors(current => ({ ...current, endDate: undefined }));
                   setError("");
                   setMessage("");
                 }}
               />
+              {dateFieldErrors.endDate ? <small id={`term-end-error-${term.id}`} className="terms-field-error">{dateFieldErrors.endDate}</small> : null}
             </div>
             <button type="button" className="terms-save-dates-button"
               disabled={!hasUnsavedDates || !startDate || !endDate || startDate > endDate || isSaving || isActivating || isDeactivating}
               onClick={() => void saveDates()}>
-              {isSaving ? "กำลังบันทึก..." : "บันทึกวันที่"}
+              {isSaving ? <><LoadingSpinner size={18} hideText label="กำลังบันทึกวันที่" />กำลังบันทึก...</> : "บันทึกวันที่"}
             </button>
           </div>
           {dateRange ? <div className="terms-date-range" aria-live="polite"><strong>{dateRange.label}</strong><span>{dateRange.days} วัน</span></div> : null}
@@ -261,7 +277,7 @@ function TermControls({
                   setDeactivationAcknowledged(false);
                   setIsDeactivateConfirmOpen(true);
                 }}>
-                {isDeactivating ? "กำลังปิดการใช้งาน..." : "ปิดการใช้งาน"}
+                {isDeactivating ? <><LoadingSpinner size={18} hideText label="กำลังปิดเทอม" />กำลังปิด...</> : "ปิดการใช้งาน"}
               </button>
             ) : (
               <button type="button" className="terms-activate-button"
@@ -270,7 +286,7 @@ function TermControls({
                   setError("");
                   setIsActivateConfirmOpen(true);
                 }}>
-                {isActivating ? "กำลังเปิดใช้เทอม..." : "เปิดใช้เทอมนี้"}
+                {isActivating ? <><LoadingSpinner size={18} hideText label="กำลังเปิดใช้เทอม" />กำลังเปิดใช้...</> : "เปิดใช้เทอมนี้"}
               </button>
             )}
           </div>
@@ -278,48 +294,10 @@ function TermControls({
       </div>
       {error ? <p role="alert" className="terms-alert">{error}</p> : null}
       {message ? <p role="status" className="terms-success">{message}</p> : null}
-      {isActivateConfirmOpen ? (
-        <div className="terms-modal-backdrop" role="presentation"
-          onClick={(event) => {
-            if (event.target === event.currentTarget && !isActivating) setIsActivateConfirmOpen(false);
-          }}>
-          <section className="terms-action-modal" role="dialog" aria-modal="true"
-            aria-labelledby={`activate-term-title-${term.id}`} tabIndex={-1}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && !isActivating) setIsActivateConfirmOpen(false);
-            }}>
-            <header className="terms-action-heading">
-              <span className="terms-action-icon success" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16 9" />
-                </svg>
-              </span>
-              <div>
-                <h2 id={`activate-term-title-${term.id}`}>เปิดใช้{termLabel(term)}?</h2>
-                <p>เทอมนี้จะเริ่มใช้งานในระบบ</p>
-              </div>
-            </header>
-            <div className="terms-action-details">
-              <div><span>ภาคเรียน</span><strong>{termLabel(term)}</strong></div>
-              <div><span>วันเริ่มเทอม</span><strong>{formatTermDate(startDate)}</strong></div>
-              <div><span>วันสิ้นสุดเทอม</span><strong>{formatTermDate(endDate)}</strong></div>
-            </div>
-            <p className="terms-action-note">ระบบจะใช้ช่วงวันที่นี้คำนวณวันลาแยกตามเทอม ตรวจสอบให้ถูกต้องก่อนเปิดใช้</p>
-            {eligibleCount > enrolledCount ? (
-              <div className="terms-action-warning">
-                เพิ่มนักศึกษาแล้ว {enrolledCount} จาก {eligibleCount} คน ยังไม่ครบ หากเปิดใช้ตอนนี้นักศึกษาที่เหลือจะยังไม่มีรายชื่อในเทอมนี้
-              </div>
-            ) : null}
-            {error ? <p role="alert" className="terms-alert">{error}</p> : null}
-            <footer className="terms-action-buttons">
-              <button type="button" className="terms-confirm-cancel" autoFocus disabled={isActivating}
-                onClick={() => setIsActivateConfirmOpen(false)}>ยกเลิก</button>
-              <button type="button" className="terms-primary" disabled={isActivating || isSaving}
-                onClick={() => void activate()}>{isActivating ? "กำลังเปิดใช้..." : "เปิดใช้เทอมนี้"}</button>
-            </footer>
-          </section>
-        </div>
-      ) : null}
+      <ConfirmDialog open={isActivateConfirmOpen} title={`เปิดใช้เทอม ${term.semester}/${term.academicYear}?`}
+        description={`${activeTermLabel ?? "ยังไม่มีเทอมที่เปิดใช้อยู่"} ที่ใช้อยู่จะถูกแทนที่${eligibleCount > enrolledCount ? ` โดยตอนนี้เพิ่มนักศึกษาแล้ว ${enrolledCount} จาก ${eligibleCount} คน` : ""}`}
+        confirmLabel={isActivating ? "กำลังเปิดใช้..." : "เปิดใช้เทอม"}
+        onCancel={() => setIsActivateConfirmOpen(false)} onConfirm={() => void activate()} busy={isActivating || isSaving} />
       {isDeactivateConfirmOpen ? (
         <div className="terms-modal-backdrop" role="presentation"
           onClick={(event) => {

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { LoadingSpinner } from "../../components/loading-spinner";
 
 type YearOption = { id: string; academicYear: number };
 
@@ -43,7 +44,7 @@ export default function YearPicker({
         </select>
         <span className="terms-year-chevron" aria-hidden="true">⌄</span>
       </label>
-      {isPending ? <span className="terms-year-loading" role="status" aria-live="polite"><i aria-hidden="true" />กำลังโหลดข้อมูล...</span> : null}
+      {isPending ? <span className="terms-year-loading"><LoadingSpinner size={14} hideText label="กำลังโหลดข้อมูล..." />กำลังโหลดข้อมูล...</span> : null}
     </div>
   );
 }

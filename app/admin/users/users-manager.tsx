@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Pager from "../../components/pager";
-import { PageLoading } from "../../components/loading-spinner";
+import { LoadingSpinner } from "../../components/loading-spinner";
+import { useFeedback } from "../../components/feedback";
 
 export type ManagerUser = {
   id: string;
@@ -74,10 +75,8 @@ function nextAcademicTerm(academicYear: number, semester: number) {
 
 async function readApiError(response: Response, fallback: string) {
   try {
-    const body = (await response.json()) as {
-      error?: { code?: string; message?: string };
-    };
-    return body.error?.message ?? fallback;
+    await response.json();
+    return fallback;
   } catch {
     return fallback;
   }
@@ -295,6 +294,7 @@ export default function UsersManager({
   totalPages: number;
 }) {
   const router = useRouter();
+  const feedback = useFeedback();
   const [isPending, startTransition] = useTransition();
   const [users, setUsers] = useState(initialUsers);
   const [stats, setStats] = useState(initialStats);
@@ -494,15 +494,15 @@ export default function UsersManager({
         ...current,
         active: current.active + (next ? 1 : -1),
       }));
-    } catch (error) {
+      feedback.success(next ? "เปิดใช้งานบัญชีแล้ว" : "ปิดใช้งานบัญชีแล้ว");
+    } catch {
       setUsers((current) =>
         current.map((item) =>
           item.id === user.id ? { ...item, isActive: user.isActive } : item,
         ),
       );
-      setTableError(
-        error instanceof Error ? error.message : "บันทึกสถานะไม่สำเร็จ",
-      );
+      setTableError("บันทึกสถานะไม่สำเร็จ กรุณาตรวจสอบเครือข่ายแล้วลองอีกครั้ง");
+      feedback.error("บันทึกสถานะไม่สำเร็จ", "กรุณาลองอีกครั้ง");
     } finally {
       setPendingToggle(null);
     }
@@ -548,11 +548,11 @@ export default function UsersManager({
         active: current.active + (body.user.isActive ? 1 : 0),
       }));
       closeModal();
+      feedback.success("เพิ่มผู้ใช้แล้ว");
       router.refresh();
-    } catch (error) {
-      setModalError(
-        error instanceof Error ? error.message : "เพิ่มนักศึกษาไม่สำเร็จ",
-      );
+    } catch {
+      setModalError("เพิ่มผู้ใช้ไม่สำเร็จ กรุณาตรวจสอบข้อมูลและเครือข่ายแล้วลองอีกครั้ง");
+      feedback.error("เพิ่มผู้ใช้ไม่สำเร็จ", "กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง");
     } finally {
       setSaving(false);
     }
@@ -613,9 +613,11 @@ export default function UsersManager({
           (body.user.isActive ? 1 : 0),
       }));
       closeModal();
+      feedback.success("บันทึกข้อมูลผู้ใช้แล้ว");
       router.refresh();
-    } catch (error) {
-      setModalError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ");
+    } catch {
+      setModalError("บันทึกไม่สำเร็จ กรุณาตรวจสอบข้อมูลและเครือข่ายแล้วลองอีกครั้ง");
+      feedback.error("บันทึกผู้ใช้ไม่สำเร็จ", "กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง");
     } finally {
       setSaving(false);
     }
@@ -639,10 +641,10 @@ export default function UsersManager({
       const body = (await response.json()) as { temporaryPassword: string };
       setTempPassword(body.temporaryPassword);
       setConfirmingReset(false);
-    } catch (error) {
-      setModalError(
-        error instanceof Error ? error.message : "รีเซ็ตรหัสผ่านไม่สำเร็จ",
-      );
+      feedback.success("รีเซ็ตรหัสผ่านแล้ว");
+    } catch {
+      setModalError("รีเซ็ตรหัสผ่านไม่สำเร็จ กรุณาลองอีกครั้ง");
+      feedback.error("รีเซ็ตรหัสผ่านไม่สำเร็จ", "กรุณาลองอีกครั้ง");
     } finally {
       setSaving(false);
     }
@@ -673,9 +675,11 @@ export default function UsersManager({
       }));
       closeModal();
       setDeletedNotice(`ลบ ${fullNameOf(removed)} เรียบร้อยแล้ว`);
+      feedback.success("ลบผู้ใช้แล้ว");
       router.refresh();
-    } catch (error) {
-      setModalError(error instanceof Error ? error.message : "ลบไม่สำเร็จ");
+    } catch {
+      setModalError("ลบไม่สำเร็จ กรุณาลองอีกครั้ง");
+      feedback.error("ลบผู้ใช้ไม่สำเร็จ", "กรุณาลองอีกครั้ง");
     } finally {
       setSaving(false);
     }
@@ -716,8 +720,6 @@ export default function UsersManager({
             : formSemester !== String(editing.semester ?? 1)),
       ].filter(Boolean).length
     : 0;
-
-  if (isPending) return <PageLoading />;
 
   return (
     <div className="flex flex-col gap-6">
@@ -976,7 +978,7 @@ export default function UsersManager({
         </div>
       </section>
 
-      <div className="card users-table-card">
+      <div className="card users-table-card" aria-busy={isPending}>
         {tableError && (
           <p
             className="users-alert"
@@ -986,7 +988,7 @@ export default function UsersManager({
             {tableError}
           </p>
         )}
-        {users.length === 0 ? (
+        {isPending ? <div className="users-table-loading"><LoadingSpinner size={44} /></div> : users.length === 0 ? (
           <p className="muted px-6 py-6 text-sm">
             {enrollmentView === "NO_ENROLLMENT"
               ? `ไม่พบบัญชีผู้ฝึกอาชีพที่ยังไม่มีการลงทะเบียนใน${selectedTermLabel}`
@@ -1284,7 +1286,7 @@ export default function UsersManager({
                   disabled={saving}
                   onClick={saveAdd}
                 >
-                  {saving ? "กำลังบันทึก…" : "เพิ่มนักศึกษา"}
+                  {saving ? <><LoadingSpinner size={18} hideText label="กำลังเพิ่มผู้ใช้" />กำลังบันทึก…</> : "เพิ่มนักศึกษา"}
                 </button>
               </div>
             </div>
@@ -1601,7 +1603,7 @@ export default function UsersManager({
                   </p>
                   <div className="users-foot-group">
                     <button type="button" className="btn btn-outline" disabled={saving} onClick={() => setConfirmingReset(false)}>ยกเลิก</button>
-                    <button type="button" className="btn btn-primary" disabled={saving} onClick={resetPassword}>{saving ? "กำลังรีเซ็ต…" : "ยืนยันรีเซ็ต"}</button>
+                    <button type="button" className="btn btn-primary" disabled={saving} onClick={resetPassword}>{saving ? <><LoadingSpinner size={18} hideText label="กำลังรีเซ็ตรหัสผ่าน" />กำลังรีเซ็ต…</> : "ยืนยันรีเซ็ต"}</button>
                   </div>
                 </div>
               )}
@@ -1657,7 +1659,7 @@ export default function UsersManager({
                   disabled={saving}
                   onClick={saveEdit}
                 >
-                  {saving ? "กำลังบันทึก…" : "บันทึกการเปลี่ยนแปลง"}
+                  {saving ? <><LoadingSpinner size={18} hideText label="กำลังบันทึกผู้ใช้" />กำลังบันทึก…</> : "บันทึกการเปลี่ยนแปลง"}
                 </button>
               </div>
             </div>
@@ -1735,7 +1737,7 @@ export default function UsersManager({
                 disabled={saving || deleteConfirmText.trim() !== (editing.studentId ?? fullNameOf(editing))}
                 onClick={deleteUser}
               >
-                {saving ? "กำลังลบ…" : "ลบถาวร"}
+                {saving ? <><LoadingSpinner size={18} hideText label="กำลังลบผู้ใช้" />กำลังลบ…</> : "ลบถาวร"}
               </button>
             </div>
             <p className="users-delete-note">หากมีข้อมูลประวัติ ระบบจะแจ้งและยกเลิกการลบโดยอัตโนมัติ</p>

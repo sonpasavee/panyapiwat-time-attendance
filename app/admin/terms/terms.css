@@ -529,8 +529,6 @@
 .terms-year-control{display:flex;align-items:center;gap:10px}
 .terms-year-label select:disabled{cursor:wait;opacity:.75}
 .terms-year-loading{display:inline-flex;min-height:32px;align-items:center;gap:7px;padding:0 10px;border-radius:9px;background:#eaf1ff;color:#1750b8;font-size:12px;font-weight:600;white-space:nowrap}
-.terms-year-loading i{width:13px;height:13px;border:2px solid #aac5f6;border-top-color:#1d63d8;border-radius:50%;animation:terms-year-spin .7s linear infinite}
-@keyframes terms-year-spin{to{transform:rotate(360deg)}}
 
 /* Shared admin page sizing: finance and dashboard */
 .terms-page{width:100%;max-width:1440px;display:grid;gap:24px;padding:0 0 32px}
@@ -592,7 +590,6 @@
 .terms-term-picker-wrap{min-width:0}
 .terms-term-select:disabled{cursor:wait;opacity:.72}
 .terms-picker-loading{display:inline-flex;min-height:28px;align-items:center;gap:7px;margin-top:8px;padding:0 9px;border-radius:8px;background:#eaf1ff;color:#1750b8;font-size:11px;font-weight:600}
-.terms-picker-loading i{width:12px;height:12px;border:2px solid #aac5f6;border-top-color:#1d63d8;border-radius:50%;animation:terms-year-spin .7s linear infinite}
 .terms-roster-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
 .terms-roster-heading>div{min-width:0}
 .terms-roster-heading .terms-picker-loading{flex:none;margin-top:0}
@@ -1286,3 +1283,4 @@
   .terms-pagination { align-items: flex-start; flex-direction: column; }
   .terms-pagination > div { width: 100%; justify-content: space-between; }
 }
+ .terms-field-error { display: block; margin-top: 4px; color: #b42318; font-size: 12px; }

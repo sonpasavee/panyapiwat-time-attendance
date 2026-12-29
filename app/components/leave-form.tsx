@@ -2,9 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useFeedback } from "./feedback";
+import { LoadingSpinner } from "./loading-spinner";
 
 export default function LeaveForm() {
   const router = useRouter();
+  const feedback = useFeedback();
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -26,17 +29,18 @@ export default function LeaveForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const result = await response.json();
+      await response.json();
 
       if (!response.ok) {
-        setError(result.error?.message || "บันทึกใบลาไม่สำเร็จ");
+        feedback.error("บันทึกใบลาไม่สำเร็จ", "กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง");
         return;
       }
 
+      feedback.success("ส่งใบลาแล้ว");
       event.currentTarget.reset();
       router.refresh();
     } catch {
-      setError("ไม่สามารถเชื่อมต่อระบบได้ กรุณาลองอีกครั้ง");
+      feedback.error("บันทึกใบลาไม่สำเร็จ", "เชื่อมต่อระบบไม่ได้ กรุณาตรวจสอบเครือข่ายแล้วลองอีกครั้ง");
     } finally {
       setIsSubmitting(false);
     }
@@ -90,7 +94,7 @@ export default function LeaveForm() {
       )}
 
       <button type="submit" disabled={isSubmitting} className="btn btn-primary btn-submit w-full">
-        {isSubmitting ? "กำลังบันทึก…" : "บันทึกใบลา"}
+        {isSubmitting ? <><LoadingSpinner size={18} hideText label="กำลังบันทึกใบลา" />กำลังบันทึก…</> : "บันทึกใบลา"}
       </button>
     </form>
   );

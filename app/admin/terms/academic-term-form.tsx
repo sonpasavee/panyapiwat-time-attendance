@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { LoadingSpinner } from "../../components/loading-spinner";
+import { useFeedback } from "../../components/feedback";
 
 type ExistingTermRange = {
   academicYear: number;
@@ -25,6 +27,7 @@ export default function AcademicTermForm({
   existingTerms: ExistingTermRange[];
 }) {
   const router = useRouter();
+  const feedback = useFeedback();
   const [academicYear, setAcademicYear] = useState(initialAcademicYear);
   const [semester, setSemester] = useState(1);
   const [startDate, setStartDate] = useState("");
@@ -33,6 +36,7 @@ export default function AcademicTermForm({
   const [message, setMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{ startDate?: string; endDate?: string }>({});
 
   function closeModal() {
     if (isSubmitting) return;
@@ -44,8 +48,12 @@ export default function AcademicTermForm({
     event.preventDefault();
     setError("");
     setMessage("");
+    const nextFieldErrors = {
+      startDate: startDate ? undefined : "กรุณาระบุวันเริ่มเทอม",
+      endDate: endDate ? undefined : "กรุณาระบุวันสิ้นสุดเทอม",
+    };
+    setFieldErrors(nextFieldErrors);
     if (!startDate || !endDate) {
-      setError("กรุณาระบุวันเริ่มและวันสิ้นสุดเทอม");
       return;
     }
     if (startDate > endDate) {
@@ -69,9 +77,10 @@ export default function AcademicTermForm({
       });
       const result = await response.json();
       if (!response.ok) {
-        setError(result.error?.message ?? "สร้างภาคเรียนไม่สำเร็จ");
+        feedback.error("สร้างภาคเรียนไม่สำเร็จ", "กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง");
         return;
       }
+      feedback.success(`สร้างเทอม ${semester}/${academicYear} แล้ว`);
 
       if (startDate && endDate) {
         const dateResponse = await fetch(`/api/admin/academic-terms/${result.id}`, {
@@ -79,22 +88,21 @@ export default function AcademicTermForm({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ startDate, endDate }),
         });
-        const dateResult = await dateResponse.json();
+        await dateResponse.json();
         if (!dateResponse.ok) {
-          setMessage(
-            `สร้างภาคเรียนแล้ว แต่บันทึกช่วงวันไม่สำเร็จ: ${dateResult.error?.message ?? "กรุณาตั้งวันที่อีกครั้ง"}`,
-          );
+          feedback.error("บันทึกวันที่ของเทอมไม่สำเร็จ", "สร้างเทอมแล้ว กรุณากลับมาตั้งวันที่อีกครั้ง");
           setIsOpen(false);
           router.refresh();
           return;
         }
+        feedback.success(`บันทึกวันที่ของเทอม ${semester}/${academicYear} แล้ว`);
       }
 
-      setMessage(`สร้างภาคเรียน ${semester}/${academicYear} สำเร็จ`);
+      setMessage("");
       setIsOpen(false);
       router.refresh();
     } catch {
-      setError("เชื่อมต่อระบบไม่ได้ กรุณาลองอีกครั้ง");
+      feedback.error("สร้างภาคเรียนไม่สำเร็จ", "เชื่อมต่อระบบไม่ได้ กรุณาตรวจสอบเครือข่ายแล้วลองอีกครั้ง");
     } finally {
       setIsSubmitting(false);
     }
@@ -148,7 +156,7 @@ export default function AcademicTermForm({
                 <p id="create-term-description">กำหนดวันเริ่มและวันสิ้นสุดเพื่อควบคุมการลงเวลาและกรองข้อมูลของแต่ละเทอม</p>
               </div>
             </header>
-            <form onSubmit={handleSubmit} className="terms-create-modal-form">
+            <form onSubmit={handleSubmit} className="terms-create-modal-form" noValidate>
               <div className="terms-create-fields">
                 <label>
                   ปีการศึกษา (พ.ศ.)
@@ -172,12 +180,14 @@ export default function AcademicTermForm({
                 </fieldset>
                 <label>
                   วันเริ่มเทอม
-                    <input required type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+                    <input required aria-invalid={Boolean(fieldErrors.startDate)} aria-describedby={fieldErrors.startDate ? "create-term-start-error" : undefined} type="date" value={startDate} onChange={(event) => { setStartDate(event.target.value); setFieldErrors(current => ({ ...current, startDate: undefined })); }} />
+                    {fieldErrors.startDate ? <small id="create-term-start-error" className="terms-field-error">{fieldErrors.startDate}</small> : null}
                     {startDate ? <small className="terms-create-date-preview">{formatDate(startDate)}</small> : null}
                 </label>
                 <label>
                   วันสิ้นสุดเทอม
-                    <input required type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
+                    <input required aria-invalid={Boolean(fieldErrors.endDate)} aria-describedby={fieldErrors.endDate ? "create-term-end-error" : undefined} type="date" value={endDate} onChange={(event) => { setEndDate(event.target.value); setFieldErrors(current => ({ ...current, endDate: undefined })); }} />
+                    {fieldErrors.endDate ? <small id="create-term-end-error" className="terms-field-error">{fieldErrors.endDate}</small> : null}
                     {endDate ? <small className="terms-create-date-preview">{formatDate(endDate)}</small> : null}
                 </label>
               </div>
@@ -187,7 +197,7 @@ export default function AcademicTermForm({
                 <button type="button" className="terms-confirm-cancel" autoFocus disabled={isSubmitting}
                   onClick={closeModal}>ยกเลิก</button>
                 <button type="submit" className="terms-primary" disabled={isSubmitting}>
-                  {isSubmitting ? "กำลังสร้าง..." : `สร้างภาคเรียน ${semester}/${academicYear}`}
+                  {isSubmitting ? <><LoadingSpinner size={18} hideText label="กำลังสร้างภาคเรียน" />กำลังสร้าง...</> : `สร้างภาคเรียน ${semester}/${academicYear}`}
                 </button>
               </footer>
             </form>

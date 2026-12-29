@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans_Thai, Inter } from "next/font/google";
+import { FeedbackProvider } from "./components/feedback";
 import "./globals.css";
 
 const inter = Inter({
@@ -29,7 +30,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="th" data-scroll-behavior="smooth" className={`${inter.variable} ${plexThai.variable}`}>
-      <body>{children}</body>
+      <body><FeedbackProvider>{children}</FeedbackProvider></body>
     </html>
   );
 }

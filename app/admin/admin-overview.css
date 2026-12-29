@@ -419,8 +419,6 @@
 .ov-head-actions>.btn{min-height:36px;padding:0 13px;border-radius:9px;font-size:11px}
 .ov-filter-loading{display:inline-flex;min-height:28px;align-items:center;gap:6px;border-radius:8px;background:#eaf1ff;padding:0 9px;color:#1750b8;font-size:10px;font-weight:600;white-space:nowrap}
 .ov-filter-loading:empty{display:none}
-.ov-filter-loading i{width:12px;height:12px;border:2px solid #aac5f6;border-top-color:#1d63d8;border-radius:50%;animation:ov-filter-spin .7s linear infinite}
-@keyframes ov-filter-spin{to{transform:rotate(360deg)}}
 .ov-stat-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .ov-stat{display:flex;min-width:0;min-height:74px;flex-direction:column;justify-content:center;padding:11px 13px}
 .ov-stat>span{color:#5b6b82;font-size:10px;font-weight:600}

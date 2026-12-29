@@ -13,6 +13,7 @@ import {
 
 import ExportCsvButton from "../../components/export-csv-button";
 import AdminFilterBar from "../../components/admin-filter-bar";
+import { LoadingSpinner } from "../../components/loading-spinner";
 import AttendancePeriodPicker from "./attendance-period-picker";
 
 export type AttendanceRow = {
@@ -199,6 +200,7 @@ export default function AttendanceManager({
   const [detailId, setDetailId] = useState<string | null>(null);
   const [detail, setDetail] = useState<DetailAttendance | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailRetry, setDetailRetry] = useState(0);
   function openDetail(id: string) {
     setDetail(null);
     setDetailError(null);
@@ -238,19 +240,21 @@ export default function AttendanceManager({
   useEffect(() => {
     if (!detailId) return;
     let cancelled = false;
+    setDetail(null);
+    setDetailError(null);
     fetch(`/api/admin/attendance/${detailId}?academicTermId=${encodeURIComponent(academicTermId)}`)
       .then(async (res) => {
         const body = await res.json();
-        if (!res.ok) throw new Error(body?.error?.message ?? "โหลดรายละเอียดไม่สำเร็จ");
+        if (!res.ok) throw new Error("โหลดรายละเอียดไม่สำเร็จ");
         if (!cancelled) setDetail(body.attendance as DetailAttendance);
       })
-      .catch((err: unknown) => {
-        if (!cancelled) setDetailError(err instanceof Error ? err.message : "โหลดรายละเอียดไม่สำเร็จ");
+      .catch(() => {
+        if (!cancelled) setDetailError("โหลดรายละเอียดไม่สำเร็จ กรุณาลองอีกครั้ง");
       });
     return () => {
       cancelled = true;
     };
-  }, [detailId, academicTermId]);
+  }, [detailId, academicTermId, detailRetry]);
 
   const detailMoney = detail ? summarizeDailyMoney(detail.money) : null;
   const detailStatus: RowStatus | null = detail
@@ -541,11 +545,12 @@ export default function AttendanceManager({
               </div>
 
               {detailError ? (
-                <p role="alert" style={{ margin: "16px 0 0", padding: "10px 14px", borderRadius: 12, background: "#fef2f2", color: "#991b1b", fontSize: 13 }}>
-                  {detailError}
-                </p>
+                <div role="alert" style={{ margin: "16px 0 0", padding: "10px 14px", borderRadius: 12, background: "#fef2f2", color: "#991b1b", fontSize: 13 }}>
+                  <p>{detailError}</p>
+                  <button type="button" className="btn btn-outline" onClick={() => setDetailRetry(value => value + 1)}>ลองอีกครั้ง</button>
+                </div>
               ) : !detail || !detailMoney || !detailStatus ? (
-                <p className="muted py-6 text-center text-sm">กำลังโหลด…</p>
+                <div className="flex justify-center py-6"><LoadingSpinner size={44} /></div>
               ) : (
                 <>
                   <div className="att-modal-user">

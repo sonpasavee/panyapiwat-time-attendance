@@ -10,6 +10,7 @@ import { getTodayAttendance, listMyAttendance } from "@/services/attendance.serv
 import { getLeaveForDate } from "@/services/leave.service";
 
 import AttendanceForm from "../../components/attendance-form";
+import WorkTimer from "../../components/work-timer";
 import "./check-in.css";
 
 function ClockIcon() {
@@ -58,7 +59,14 @@ export default async function StudentCheckInPage() {
           <span className={`student-checkin-status${checkedIn && !checkedOut ? " is-working" : ""}`}>
             {checkedOut ? "บันทึกครบแล้ว" : checkedIn ? "กำลังทำงาน" : "ยังไม่ได้เช็กอิน"}
           </span>
-          <strong>{formatElapsed(today?.checkInAt, checkedOut ? today?.checkOutAt : null)}</strong>
+          {checkedIn && !checkedOut && today?.checkInAt ? (
+            <WorkTimer
+              checkInAt={today.checkInAt.toISOString()}
+              initialNow={Date.now()}
+            />
+          ) : (
+            <strong>{formatElapsed(today?.checkInAt, checkedOut ? today?.checkOutAt : null)}</strong>
+          )}
           <span>{checkedOut ? "บันทึกเวลาทำงานวันนี้ครบแล้ว" : "แนบรูปและกรอกข้อมูล แล้วกดยืนยันเพื่อเริ่มเวลา"}</span>
         </div>
 
@@ -68,6 +76,7 @@ export default async function StudentCheckInPage() {
           </div>
         ) : (
           <AttendanceForm
+            key={action}
             action={action}
             compact
             blockedMessage={leave ? `วันนี้มีรายการลา จึงไม่สามารถ${actionLabel}ได้` : undefined}
