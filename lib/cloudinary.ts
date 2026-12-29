@@ -1,14 +1,5 @@
 
-import { v2 as cloudinary } from "cloudinary";
-
 import { ApiError } from "@/lib/api";
-
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-  secure: true,
-});
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
@@ -17,6 +8,70 @@ const TYPES = new Set([
   "image/png",
   "image/webp",
 ]);
+
+function cloudinaryCredentials() {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+
+  if (!cloudName || !apiKey || !apiSecret) {
+    throw new Error("Cloudinary is not configured");
+  }
+
+  return { cloudName, apiKey, apiSecret };
+}
+
+async function signParameters(
+  parameters: Record<string, string>,
+  apiSecret: string,
+) {
+  const toSign = Object.entries(parameters)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, value]) => `${key}=${value}`)
+    .join("&");
+  const data = new TextEncoder().encode(`${toSign}${apiSecret}`);
+  const digest = await globalThis.crypto.subtle.digest("SHA-1", data);
+
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+async function cloudinaryPost(
+  endpoint: "upload" | "destroy",
+  parameters: Record<string, string>,
+  file?: Blob,
+) {
+  const { cloudName, apiKey, apiSecret } = cloudinaryCredentials();
+  const signature = await signParameters(parameters, apiSecret);
+  const form = new FormData();
+
+  for (const [key, value] of Object.entries(parameters)) {
+    form.set(key, value);
+  }
+  form.set("api_key", apiKey);
+  form.set("signature", signature);
+  if (file) form.set("file", file);
+
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/${endpoint}`,
+    { method: "POST", body: form },
+  );
+  const result = (await response.json()) as {
+    secure_url?: string;
+    public_id?: string;
+    result?: string;
+    error?: { message?: string };
+  };
+
+  if (!response.ok || result.error) {
+    throw new Error(
+      `Cloudinary ${endpoint} failed (${response.status}): ${result.error?.message ?? "unknown error"}`,
+    );
+  }
+
+  return result;
+}
 
 export async function uploadAttendanceImage(
   file: File,
@@ -34,13 +89,7 @@ export async function uploadAttendanceImage(
     );
   }
 
-  if (
-    !process.env.CLOUDINARY_CLOUD_NAME ||
-    !process.env.CLOUDINARY_API_KEY ||
-    !process.env.CLOUDINARY_API_SECRET
-  ) {
-    throw new Error("Cloudinary is not configured");
-  }
+  cloudinaryCredentials();
 
   const bytes = Buffer.from(await file.arrayBuffer());
 
@@ -73,25 +122,16 @@ export async function uploadAttendanceImage(
     );
   }
 
-  const uploaded = await new Promise<{
-    secure_url: string;
-    public_id: string;
-  }>((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream(
-      {
-        folder,
-        resource_type: "image",
-        allowed_formats: ["jpg", "png", "webp"],
-        max_file_size: MAX_BYTES,
-      },
-      (error, result) =>
-        error || !result
-          ? reject(error ?? new Error("Upload failed"))
-          : resolve(result),
-    );
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const uploaded = await cloudinaryPost(
+    "upload",
+    { folder, timestamp },
+    file,
+  );
 
-    stream.end(bytes);
-  });
+  if (!uploaded.secure_url || !uploaded.public_id) {
+    throw new Error("Cloudinary upload returned an incomplete response");
+  }
 
   return {
     url: uploaded.secure_url,
@@ -102,9 +142,11 @@ export async function uploadAttendanceImage(
 export async function deleteAttendanceImage(
   publicId: string,
 ) {
-  const result = await cloudinary.uploader.destroy(publicId, {
-    resource_type: "image",
-    invalidate: true,
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const result = await cloudinaryPost("destroy", {
+    invalidate: "true",
+    public_id: publicId,
+    timestamp,
   });
 
   return result.result === "ok" || result.result === "not found";
