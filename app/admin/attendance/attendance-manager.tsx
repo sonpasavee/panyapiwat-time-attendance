@@ -12,6 +12,8 @@ import {
 } from "@/services/money-tracker.logic";
 
 import ExportCsvButton from "../../components/export-csv-button";
+import AdminFilterBar from "../../components/admin-filter-bar";
+import AttendancePeriodPicker from "./attendance-period-picker";
 
 export type AttendanceRow = {
   id: string;
@@ -31,6 +33,7 @@ export type AttendanceRow = {
 };
 
 type StatusFilter = "" | "complete" | "working" | "missed";
+type DailyStatus = { date: string; status: "complete" | "working" | "missed" };
 
 type DetailMoney = { moneyType: "CASH" | "TRUEMONEY"; direction: "IN" | "OUT"; amount: string };
 
@@ -156,6 +159,9 @@ export default function AttendanceManager({
   monthLabel,
   canGoPrevious,
   canGoNext,
+  termStartISO,
+  termEndISO,
+  dailyStatuses,
   linkBase,
   filters,
   shopCodes,
@@ -176,7 +182,10 @@ export default function AttendanceManager({
   canGoPrevious: boolean;
   canGoNext: boolean;
   linkBase: Record<string, string>;
-  filters: { q: string; shopCode: string; gradeLevel: string; section: string; date: string; sort: "asc" | "desc" };
+  filters: { q: string; shopCode: string; gradeLevel: string; section: string; date: string; startDate: string; endDate: string; sort: "asc" | "desc"; pageSize: string };
+  termStartISO: string;
+  termEndISO: string;
+  dailyStatuses: DailyStatus[];
   shopCodes: string[];
   classGroupOptions: Array<{ yearLevel: number; section: string }>;
   termOptions: Array<{ id: string; academicYear: number; semester: number }>;
@@ -190,10 +199,6 @@ export default function AttendanceManager({
   const [detailId, setDetailId] = useState<string | null>(null);
   const [detail, setDetail] = useState<DetailAttendance | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
-  const [moreFiltersOpen, setMoreFiltersOpen] = useState(Boolean(
-    filters.shopCode || filters.gradeLevel || filters.section || filters.date || filters.sort !== "desc",
-  ));
-
   function openDetail(id: string) {
     setDetail(null);
     setDetailError(null);
@@ -215,15 +220,6 @@ export default function AttendanceManager({
     }
     return [...map.entries()];
   }, [rows]);
-
-  const prev = useMemo(() => {
-    const d = new Date(Date.UTC(year, month - 2, 1));
-    return { month: d.getUTCMonth() + 1, year: d.getUTCFullYear() };
-  }, [year, month]);
-  const next = useMemo(() => {
-    const d = new Date(Date.UTC(year, month, 1));
-    return { month: d.getUTCMonth() + 1, year: d.getUTCFullYear() };
-  }, [year, month]);
 
   useEffect(() => {
     if (!detailId) return;
@@ -319,21 +315,19 @@ export default function AttendanceManager({
           <p>รายการลงเวลาเข้า–ออกงานของนักศึกษา · แตะแถวเพื่อดูรูปและรายละเอียด</p>
         </div>
         <div className="att-head-actions">
-          <nav aria-label="เปลี่ยนเดือน" className="att-monthnav">
-            {canGoPrevious ? <Link
-              href={withParams(linkBase, { month: String(prev.month), year: String(prev.year) })}
-              aria-label="เดือนก่อนหน้า"
-            >
-              ‹
-            </Link> : <span aria-disabled="true" style={{ opacity: 0.4, cursor: "not-allowed", minWidth: 44, width: 44, height: 44, borderRadius: "50%", background: "#eaf1ff", color: "#1750b8", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>‹</span>}
-            <span>{monthLabel}</span>
-            {canGoNext ? <Link
-              href={withParams(linkBase, { month: String(next.month), year: String(next.year) })}
-              aria-label="เดือนถัดไป"
-            >
-              ›
-            </Link> : <span aria-disabled="true" style={{ opacity: 0.4, cursor: "not-allowed", minWidth: 44, width: 44, height: 44, borderRadius: "50%", background: "#eaf1ff", color: "#1750b8", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>›</span>}
-          </nav>
+          <AttendancePeriodPicker
+            month={month}
+            year={year}
+            monthLabel={monthLabel}
+            canGoPrevious={canGoPrevious}
+            canGoNext={canGoNext}
+            linkBase={linkBase}
+            termStartISO={termStartISO}
+            termEndISO={termEndISO}
+            dailyStatuses={dailyStatuses}
+            startDate={filters.startDate}
+            endDate={filters.endDate}
+          />
           <ExportCsvButton
             exportKind="attendance"
             termOptions={termOptions}
@@ -342,7 +336,7 @@ export default function AttendanceManager({
             year={year}
             title="ส่งออกการลงเวลา"
             filenamePrefix="การลงเวลา"
-            filters={{ q: filters.q, shopCode: filters.shopCode, gradeLevel: filters.gradeLevel, section: filters.section, date: filters.date, status }}
+            filters={{ q: filters.q, shopCode: filters.shopCode, gradeLevel: filters.gradeLevel, section: filters.section, date: filters.date, startDate: filters.startDate, endDate: filters.endDate, status }}
             filename={csvFilename}
             headers={["ชื่อ", "รหัส", "ร้าน", "วันที่", "เช็กอิน", "เช็กเอาท์", "ชั่วโมงทำงาน", "สถานะ"]}
             rows={csvRows}
@@ -370,78 +364,24 @@ export default function AttendanceManager({
         ))}
       </div>
 
-      <form className="card att-filter" role="search" method="get" action="/admin/attendance">
-        <input type="hidden" name="month" value={month} />
-        <input type="hidden" name="year" value={year} />
-        <select name="academicTermId" className="input att-filter-select att-term" defaultValue={academicTermId} aria-label="ภาคเรียน" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
-          {termOptions.map((term) => <option key={term.id} value={term.id}>ภาค {term.semester}/{term.academicYear}</option>)}
-        </select>
-        {status && <input type="hidden" name="status" value={status} />}
-        <div className="att-search">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="11" cy="11" r="6.5" stroke="currentColor" strokeWidth="2" />
-            <path d="m16 16 4.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-          <label htmlFor="att-q" className="sr-only">ค้นหาชื่อ / รหัสนักศึกษา</label>
-          <input
-            id="att-q"
-            name="q"
-            type="search"
-            className="input"
-            placeholder="ค้นหาชื่อ / รหัสนักศึกษา…"
-            defaultValue={filters.q}
-            maxLength={100}
-          />
-        </div>
-        <button
-          type="button"
-          className="btn btn-outline att-more-toggle"
-          aria-expanded={moreFiltersOpen}
-          aria-controls="att-more-filters"
-          onClick={() => setMoreFiltersOpen((open) => !open)}
-        >
-          ตัวกรองเพิ่มเติม{(filters.shopCode || filters.gradeLevel || filters.section || filters.date || filters.sort !== "desc") ? " · เลือกอยู่" : ""}
-        </button>
-        <div className="att-active-filters" aria-label="ตัวกรองที่เลือกอยู่">
-          {filters.shopCode ? <span>ร้าน: {filters.shopCode}</span> : null}
-          {filters.gradeLevel ? <span>ปี: {filters.gradeLevel}</span> : null}
-          {filters.section ? <span>ห้อง: {filters.section}</span> : null}
-          {filters.date ? <span>วันที่: {filters.date}</span> : null}
-          {filters.sort !== "desc" ? <span>เรียง: เก่า → ใหม่</span> : null}
-        </div>
-        <div id="att-more-filters" className={moreFiltersOpen ? "att-more-filters is-open" : "att-more-filters"}>
-          <div className="att-shop">
-            <label htmlFor="att-shop" className="sr-only">รหัสร้าน</label>
-            <select id="att-shop" name="shopCode" className="input" defaultValue={filters.shopCode} onChange={(e) => e.currentTarget.form?.requestSubmit()}>
-              <option value="">รหัสร้าน (ทั้งหมด)</option>
-              {shopCodes.map((shopCode) => <option key={shopCode} value={shopCode}>{shopCode}</option>)}
-            </select>
-          </div>
-          <select name="gradeLevel" className="input att-filter-select" defaultValue={filters.gradeLevel} aria-label="ชั้นปี" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
-            <option value="">ทุกชั้นปี</option>
-            {[...new Set(classGroupOptions.map((group) => group.yearLevel))].sort((a, b) => a - b).map((yearLevel) => <option key={yearLevel} value={yearLevel}>ปี {yearLevel}</option>)}
-          </select>
-          <select name="section" className="input att-filter-select" defaultValue={filters.section} aria-label="ห้อง" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
-            <option value="">ทุกห้อง</option>
-            {[...new Set(classGroupOptions.map((group) => group.section))].sort().map((section) => <option key={section} value={section}>ห้อง {section}</option>)}
-          </select>
-          <div className="att-field">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="2" /><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" strokeWidth="2" /></svg>
-            <label htmlFor="att-date" className="sr-only">วันที่ (เจาะจง)</label>
-            <input id="att-date" name="date" type="date" className="input" defaultValue={filters.date} />
-          </div>
-          <div className="att-sort">
-            <label htmlFor="att-sort" className="sr-only">เรียงลำดับ</label>
-            <select id="att-sort" name="sort" className="input" defaultValue={filters.sort} onChange={(e) => e.currentTarget.form?.requestSubmit()}>
-              <option value="desc">ใหม่ → เก่า</option>
-              <option value="asc">เก่า → ใหม่</option>
-            </select>
-          </div>
-        </div>
-        <button type="submit" className="btn btn-primary att-submit">
-          ค้นหา
-        </button>
-      </form>
+      <div className="card p-4 sm:p-5">
+        <AdminFilterBar
+          action="/admin/attendance"
+          prefix="att"
+          termName="academicTermId"
+          termId={academicTermId}
+          terms={termOptions}
+          shopCodes={shopCodes}
+          gradeLevels={[...new Set(classGroupOptions.map((group) => group.yearLevel))].sort((a, b) => a - b)}
+          sections={[...new Set(classGroupOptions.map((group) => group.section))].sort()}
+          pageSize={Number(filters.pageSize)}
+          query={filters.q}
+          shopCode={filters.shopCode}
+          gradeLevel={filters.gradeLevel}
+          section={filters.section}
+          hiddenFields={{ month: String(month), year: String(year), ...(status ? { status } : {}), ...(filters.startDate && filters.endDate ? { startDate: filters.startDate, endDate: filters.endDate } : {}), ...(filters.date ? { date: filters.date } : {}), ...(filters.sort ? { sort: filters.sort } : {}) }}
+        />
+      </div>
 
       <div className="card att-table-card">
         {groups.length === 0 ? (
@@ -464,8 +404,15 @@ export default function AttendanceManager({
                 <tbody key={dateISO}>
                   <tr className="att-group">
                     <td colSpan={6}>
-                      {dateISO === todayISO ? "วันนี้ · " : ""}
-                      {fmtWeekday(dateISO)} {fmtFullDate(dateISO)} · {list.length} รายการ
+                      <span className="att-group-content">
+                        <span>
+                          {dateISO === todayISO ? "วันนี้ · " : ""}
+                          {fmtWeekday(dateISO)} {fmtFullDate(dateISO)} · {list.length} รายการ
+                        </span>
+                        {groups[0]?.[0] === dateISO ? <Link className="att-date-sort" href={withParams(linkBase, { sort: filters.sort === "desc" ? "asc" : "desc" })} aria-label={`เรียงวันที่${filters.sort === "desc" ? "เก่าไปใหม่" : "ใหม่ไปเก่า"}`}>
+                          วันที่ {filters.sort === "desc" ? "ใหม่ → เก่า" : "เก่า → ใหม่"}
+                        </Link> : null}
+                      </span>
                     </td>
                   </tr>
                   {list.map((r) => {

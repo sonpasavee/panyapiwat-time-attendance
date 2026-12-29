@@ -15,6 +15,7 @@ import {
   findLatestOpenAttendanceWithMoney,
   hasEnrollmentInAcademicTerm,
   listAdminAttendance as listAdminAttendanceRecords,
+  listAdminAttendanceStatusRows,
   listMyAttendance as listMyAttendanceRecords,
   listUserAttendance as listUserAttendanceRecords,
 } from "@/repositories/attendance.repository";
@@ -420,6 +421,31 @@ export async function getAdminAttendanceStats(
   return { total, complete, working, missed };
 }
 
+export async function getAdminAttendanceDailyStatuses(
+  where: Prisma.AttendanceWhereInput,
+  todayISO: string,
+) {
+  const records = await listAdminAttendanceStatusRows(where);
+  const byDate = new Map<string, { hasComplete: boolean; hasOpen: boolean }>();
+  for (const record of records) {
+    const date = record.workDate.toISOString().slice(0, 10);
+    const day = byDate.get(date) ?? { hasComplete: false, hasOpen: false };
+    if (record.checkOutAt) day.hasComplete = true;
+    else day.hasOpen = true;
+    byDate.set(date, day);
+  }
+  return [...byDate.entries()].map(([date, day]) => ({
+    date,
+    status: day.hasOpen
+      ? "missed" as const
+      : day.hasComplete
+        ? "complete" as const
+        : date >= todayISO
+          ? "working" as const
+          : "missed" as const,
+  }));
+}
+
 export function countMonthlyAttendanceDays(
   range: { gte: Date; lt: Date },
   academicTermId?: string,
@@ -463,6 +489,7 @@ export async function listUserAttendance(
 
 export async function buildAdminAttendanceFilter(input: {
   date?: string;
+  dateRange?: { gte: Date; lt: Date };
   monthRange?: {
     gte: Date;
     lt: Date;
@@ -476,7 +503,7 @@ export async function buildAdminAttendanceFilter(input: {
   query?: string;
 }): Promise<Prisma.AttendanceWhereInput> {
   const conditions: Prisma.AttendanceWhereInput[] = [];
-  let dateRange: { gte: Date; lt: Date } | null | undefined = input.monthRange;
+  let dateRange: { gte: Date; lt: Date } | null | undefined = input.dateRange ?? input.monthRange;
 
   if (input.date) {
     const dayStart = new Date(`${input.date}T00:00:00.000Z`);

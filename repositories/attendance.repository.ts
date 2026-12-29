@@ -151,6 +151,13 @@ export async function listAdminAttendance(
   };
 }
 
+export function listAdminAttendanceStatusRows(where: Prisma.AttendanceWhereInput) {
+  return prisma.attendance.findMany({
+    where,
+    select: { workDate: true, checkOutAt: true },
+  });
+}
+
 export function countAttendance(where: Prisma.AttendanceWhereInput) {
   return prisma.attendance.count({ where });
 }

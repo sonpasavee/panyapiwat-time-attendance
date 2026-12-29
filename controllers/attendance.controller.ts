@@ -1,11 +1,13 @@
 import { ApiError, handleError, json, requireSameOrigin } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
+import { bangkokDateKey } from "@/lib/format";
 import { monthRange } from "@/lib/time";
 import {
   buildAdminAttendanceFilter,
   checkIn,
   checkOut,
   getAdminAttendanceById,
+  getAdminAttendanceDailyStatuses,
   getMyAttendanceById,
   getTodayAttendance,
   listAdminAttendance,
@@ -178,16 +180,36 @@ export const listAdminAttendanceController: RequestController = async (request) 
     const filters = adminAttendanceQuerySchema.parse(Object.fromEntries(query));
     const month =
       query.has("month") || query.has("year") ? monthYear(query) : undefined;
-    const where = await buildAdminAttendanceFilter({
+    const requestedRange = filters.startDate && filters.endDate
+      ? {
+          gte: new Date(`${filters.startDate}T00:00:00.000Z`),
+          lt: new Date(new Date(`${filters.endDate}T00:00:00.000Z`).getTime() + 86_400_000),
+        }
+      : undefined;
+    const baseWhere = await buildAdminAttendanceFilter({
       date: filters.date,
+      dateRange: requestedRange,
       monthRange: month ? monthRange(month.year, month.month) : undefined,
       shopCode: filters.shopCode,
       gradeLevel: filters.gradeLevel,
       section: filters.section,
       academicTermId: filters.academicTermId,
-      status: filters.status,
       query: filters.q,
     });
+    const where = filters.status
+      ? await buildAdminAttendanceFilter({
+          date: filters.date,
+          dateRange: requestedRange,
+          monthRange: month ? monthRange(month.year, month.month) : undefined,
+          shopCode: filters.shopCode,
+          gradeLevel: filters.gradeLevel,
+          section: filters.section,
+          academicTermId: filters.academicTermId,
+          status: filters.status,
+          today: new Date(`${bangkokDateKey()}T00:00:00.000Z`),
+          query: filters.q,
+        })
+      : baseWhere;
     const sort = filters.sort ?? "desc";
     const { items, total } = await listAdminAttendance(
       where,
@@ -195,8 +217,12 @@ export const listAdminAttendanceController: RequestController = async (request) 
       pageSize,
       sort,
     );
+    const dailyStatuses = requestedRange || month || filters.date
+      ? await getAdminAttendanceDailyStatuses(baseWhere, bangkokDateKey())
+      : [];
     return json({
       items,
+      dailyStatuses,
       pagination: {
         page,
         pageSize,

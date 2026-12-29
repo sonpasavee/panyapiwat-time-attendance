@@ -29,6 +29,10 @@ function termMonths(start: Date, end: Date) {
 
 const hours = (minutes: number) => `${Math.floor(minutes / 60)} ชม. ${minutes % 60} น.`;
 const userName = (user: { firstName: string; lastName: string }) => `${user.firstName} ${user.lastName}`;
+const isDateKey = (value: string) => {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
 
 export const exportAdminReportController: RequestController = async (request) => {
   try {
@@ -66,9 +70,16 @@ export const exportAdminReportController: RequestController = async (request) =>
     if (kind === "attendance") {
       headers = ["ชื่อ", "รหัส", "ร้าน", "วันที่", "เช็กอิน", "เช็กเอาท์", "ชั่วโมงทำงาน", "สถานะ"];
       const selectedDate = scope === "month" ? query.get("date") : null;
+      const startDate = query.get("startDate");
+      const endDate = query.get("endDate");
+      if (Boolean(startDate) !== Boolean(endDate) || (startDate && endDate && (!isDateKey(startDate) || !isDateKey(endDate) || startDate > endDate))) {
+        throw new ApiError(400, "ช่วงวันที่ไม่ถูกต้อง", "VALIDATION_ERROR");
+      }
       const statusValue = query.get("status");
       const status = statusValue === "complete" || statusValue === "working" || statusValue === "missed" ? statusValue : undefined;
-      const range = selectedDate && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)
+      const range = startDate && endDate
+        ? { gte: new Date(`${startDate}T00:00:00.000Z`), lt: new Date(new Date(`${endDate}T00:00:00.000Z`).getTime() + 86_400_000) }
+        : selectedDate && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)
         ? { gte: new Date(`${selectedDate}T00:00:00.000Z`), lt: new Date(new Date(`${selectedDate}T00:00:00.000Z`).getTime() + 86_400_000) }
         : scope === "month" && months[0] ? monthRange(months[0].year, months[0].month) : term.startDate && term.endDate
         ? { gte: term.startDate, lt: new Date(term.endDate.getTime() + 86_400_000) }
@@ -76,6 +87,7 @@ export const exportAdminReportController: RequestController = async (request) =>
       const where = await buildAdminAttendanceFilter({
         ...(range ? { monthRange: range } : {}), academicTermId: term.id, shopCode,
         gradeLevel, section, query: search, status,
+        today: new Date(`${bangkokDateKey()}T00:00:00.000Z`),
       });
       const { items } = await listAdminAttendance(where, 0, 20_000, "asc", term.id);
       const dateFmt = new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", day: "2-digit", month: "2-digit", year: "numeric" });

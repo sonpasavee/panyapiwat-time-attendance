@@ -8,6 +8,7 @@ import {
 import { monthRange } from "@/lib/time";
 import {
   buildAdminAttendanceFilter,
+  getAdminAttendanceDailyStatuses,
   getAdminAttendanceStats,
   listAdminAttendance,
 } from "@/services/attendance.service";
@@ -25,6 +26,8 @@ type SearchParams = {
   q?: string | string[];
   shopCode?: string | string[];
   date?: string | string[];
+  startDate?: string | string[];
+  endDate?: string | string[];
   status?: string | string[];
   sort?: string | string[];
   month?: string | string[];
@@ -85,7 +88,7 @@ export default async function AdminAttendancePage({
   const academicTermId = defaultAcademicTermId(terms, requestedTerm);
 
   const raw: Record<string, string> = {};
-  for (const key of ["q", "shopCode", "date", "sort", "gradeLevel", "section"] as const) {
+  for (const key of ["q", "shopCode", "date", "startDate", "endDate", "sort", "gradeLevel", "section"] as const) {
     const v = str(params[key]);
     if (v) raw[key] = v;
   }
@@ -104,6 +107,7 @@ export default async function AdminAttendancePage({
     ...(first(params.pageSize) ? { pageSize: first(params.pageSize)! } : {}),
   });
   const { page, pageSize } = pagination(query);
+  const effectivePageSize = Math.min(pageSize, 100);
 
   const statusRaw = str(params.status);
   const status: StatusFilter =
@@ -116,7 +120,13 @@ export default async function AdminAttendancePage({
 
   const filterInput = {
     date: filters.date,
-    monthRange: filters.date ? undefined : monthRange(year, month),
+    dateRange: filters.startDate && filters.endDate
+      ? {
+          gte: new Date(`${filters.startDate}T00:00:00.000Z`),
+          lt: new Date(new Date(`${filters.endDate}T00:00:00.000Z`).getTime() + 86_400_000),
+        }
+      : undefined,
+    monthRange: filters.date || (filters.startDate && filters.endDate) ? undefined : monthRange(year, month),
     shopCode: filters.shopCode,
     gradeLevel: filters.gradeLevel,
     section: filters.section,
@@ -135,8 +145,8 @@ export default async function AdminAttendancePage({
     await Promise.all([
       listAdminAttendance(
         where,
-        (page - 1) * pageSize,
-        pageSize,
+        (page - 1) * effectivePageSize,
+        effectivePageSize,
         filters.sort ?? "desc",
         academicTermId,
       ),
@@ -152,7 +162,7 @@ export default async function AdminAttendancePage({
       ),
     ]);
 
-  const totalPages = Math.max(1, Math.ceil(pageResult.total / pageSize));
+  const totalPages = Math.max(1, Math.ceil(pageResult.total / effectivePageSize));
   const safePage = Math.min(page, totalPages);
   const items =
     safePage === page
@@ -160,8 +170,8 @@ export default async function AdminAttendancePage({
       : (
           await listAdminAttendance(
             where,
-            (safePage - 1) * pageSize,
-            pageSize,
+            (safePage - 1) * effectivePageSize,
+            effectivePageSize,
             filters.sort ?? "desc",
             academicTermId,
           )
@@ -223,9 +233,22 @@ export default async function AdminAttendancePage({
     ...(filters.gradeLevel ? { gradeLevel: String(filters.gradeLevel) } : {}),
     ...(filters.section ? { section: filters.section } : {}),
     ...(filters.date ? { date: filters.date } : {}),
+    ...(filters.startDate && filters.endDate ? { startDate: filters.startDate, endDate: filters.endDate } : {}),
+    pageSize: String(effectivePageSize),
     ...(filters.sort ? { sort: filters.sort } : {}),
     ...(academicTermId ? { academicTermId } : {}),
   };
+
+  const calendarRange = {
+    gte: new Date(Date.UTC(year, month - 1, 1)),
+    lt: new Date(Date.UTC(year, month + 1, 1)),
+  };
+  const calendarWhere = await buildAdminAttendanceFilter({
+    ...filterInput,
+    date: undefined,
+    dateRange: calendarRange,
+  });
+  const dailyStatuses = await getAdminAttendanceDailyStatuses(calendarWhere, today);
 
   const preserved: Record<string, string> = {
     ...linkBase,
@@ -241,6 +264,9 @@ export default async function AdminAttendancePage({
       monthLabel={monthLongFmt.format(new Date(Date.UTC(year, month - 1, 1)))}
       canGoPrevious={canShiftMonthWithinTerm(month, year, -1, selectedTerm)}
       canGoNext={canShiftMonthWithinTerm(month, year, 1, selectedTerm)}
+      termStartISO={selectedTerm?.startDate?.toISOString().slice(0, 10) ?? ""}
+      termEndISO={selectedTerm?.endDate?.toISOString().slice(0, 10) ?? ""}
+      dailyStatuses={dailyStatuses}
       linkBase={linkBase}
       filters={{
         q: filters.q ?? "",
@@ -248,6 +274,9 @@ export default async function AdminAttendancePage({
         gradeLevel: filters.gradeLevel ? String(filters.gradeLevel) : "",
         section: filters.section ?? "",
         date: filters.date ?? "",
+        startDate: filters.startDate ?? "",
+        endDate: filters.endDate ?? "",
+        pageSize: String(effectivePageSize),
         sort: filters.sort ?? "desc",
       }}
       shopCodes={shopCodes}
@@ -257,7 +286,7 @@ export default async function AdminAttendancePage({
       stats={stats}
       status={status}
       csvRows={csvRows}
-      csvFilename={`การลงเวลา_${year}-${String(month).padStart(2, "0")}.csv`}
+      csvFilename={`การลงเวลา_${filters.startDate && filters.endDate ? `${filters.startDate}_${filters.endDate}` : `${year}-${String(month).padStart(2, "0")}`}.csv`}
       pager={
         <Pager
           pathname="/admin/attendance"

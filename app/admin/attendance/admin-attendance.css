@@ -51,11 +51,158 @@
   font-size: 18px;
 }
 
-.att-monthnav span {
+.att-period-picker {
+  position: relative;
+}
+
+.att-monthnav > button {
+  display: inline-flex;
   min-width: 110px;
-  text-align: center;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  padding: 0 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-size: 14px;
   font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.att-monthnav-disabled {
+  display: inline-flex;
+  min-width: 44px;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #eaf1ff;
+  color: #1750b8;
+  font-size: 18px;
+  opacity: 0.4;
+}
+
+.att-calendar-popover {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(546px, calc(100vw - 24px));
+  padding: 16px;
+  border: 1px solid #e8eaee;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgba(15, 31, 58, 0.18);
+}
+
+.att-calendar-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.att-calendar-inputs label {
+  display: grid;
+  gap: 4px;
+  color: #5b6b82;
+  font-size: 12px;
+}
+
+.att-calendar-inputs .input {
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.att-calendar-months {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.att-calendar-month h3 {
+  margin: 0 0 6px;
+  color: #0f1f3a;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.att-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.att-calendar-weekday {
+  display: flex;
+  min-height: 24px;
+  align-items: center;
+  justify-content: center;
+  color: #8696ae;
+  font-size: 11px;
+}
+
+.att-calendar-day {
+  display: inline-flex;
+  min-width: 0;
+  aspect-ratio: 1;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #33425b;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.att-calendar-day:disabled {
+  color: #a0aec0;
+  cursor: not-allowed;
+}
+
+.att-calendar-day.is-complete { background: #dcfce7; color: #14532d; }
+.att-calendar-day.is-missed { background: #fef3c7; color: #78350f; }
+.att-calendar-day.is-in-range { background: #dbeafe; color: #1e3a8a; }
+.att-calendar-day.is-selected { background: #0066d6; color: #fff; }
+
+.att-calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #edf1f7;
+}
+
+.att-calendar-legend span {
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+.att-calendar-legend [data-status="complete"] { background: #dcfce7; color: #14532d; }
+.att-calendar-legend [data-status="missed"] { background: #fef3c7; color: #78350f; }
+
+.att-calendar-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.att-calendar-actions .btn {
+  min-height: 40px;
+  padding-right: 14px;
+  padding-left: 14px;
 }
 
 /* การ์ดสถิติ (กดกรองสถานะได้) */
@@ -113,87 +260,6 @@
   line-height: 1.2;
 }
 
-/* แถบค้นหา */
-.att-filter {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(160px, .5fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 24px;
-}
-
-.att-filter > .input,
-.att-filter-select {
-  width: 100%;
-  min-width: 0;
-  min-height: 48px;
-}
-
-.att-search {
-  position: relative;
-  min-width: 0;
-}
-
-.att-search > svg {
-  position: absolute;
-  top: 50%;
-  left: 14px;
-  transform: translateY(-50%);
-  color: #8696ae;
-  pointer-events: none;
-}
-
-.att-search input {
-  padding-left: 40px;
-}
-
-.att-field {
-  position: relative;
-  min-width: 0;
-}
-
-.att-field > svg {
-  position: absolute;
-  top: 50%;
-  left: 14px;
-  transform: translateY(-50%);
-  color: #8696ae;
-  pointer-events: none;
-}
-
-.att-field input {
-  padding-left: 40px;
-}
-
-.att-shop {
-  min-width: 0;
-}
-
-.att-sort {
-  min-width: 0;
-}
-
-.att-submit {
-  min-height: 40px;
-  white-space: nowrap;
-}
-
-.att-more-toggle { min-width: 0; }
-
-.att-active-filters {
-  display: flex;
-  min-width: 0;
-  grid-column: 1 / -1;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.att-active-filters:empty { display: none; }
-.att-active-filters span { padding: 4px 12px; border: 1px solid #d1d5db; border-radius: 999px; background: #f3f4f6; color: #4b5563; font-size: 12px; }
-
-.att-more-filters { display: none; grid-column: 1 / -1; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-.att-more-filters.is-open { display: grid; }
-
 /* ตาราง */
 .att-table-card {
   overflow: hidden;
@@ -214,6 +280,23 @@
   font-weight: 600;
   color: #33425b;
 }
+
+.att-group-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.att-date-sort {
+  flex: none;
+  color: #1750b8;
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.att-date-sort:hover { text-decoration: underline; }
 
 .att-user {
   display: flex;
@@ -479,22 +562,28 @@
   .att-head-actions {
     width: 100%;
   }
-  .att-more-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .att-period-picker {
+    flex: 1 1 180px;
+    min-width: 0;
+  }
+  .att-calendar-popover {
+    right: auto;
+    left: 0;
+  }
 }
 
 @media (max-width: 768px) {
-  .att-filter { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .att-term, .att-search, .att-more-toggle, .att-submit { grid-column: 1 / -1; }
-
   .att-monthnav {
     flex: 1 1 180px;
     justify-content: space-between;
   }
 
-  .att-monthnav span {
+  .att-monthnav > button {
     min-width: 0;
     flex: 1;
   }
+
+  .att-calendar-months { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 640px) {
@@ -508,14 +597,6 @@
   }
   .att-stat-value {
     font-size: 20px;
-  }
-  .att-filter { padding: 16px; grid-template-columns: minmax(0, 1fr); }
-  .att-term,
-  .att-search {
-    grid-column: 1 / -1;
-  }
-  .att-submit {
-    grid-column: 1 / -1;
   }
   .att-head-actions > .btn {
     width: 100%;

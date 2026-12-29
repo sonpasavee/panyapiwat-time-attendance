@@ -46,7 +46,8 @@ export default function TermExportModal({
   const years = useMemo(() => [...new Set(terms.map((term) => term.academicYear))].sort((a, b) => b - a), [terms]);
   const [academicYear, setAcademicYear] = useState(selectedTerm?.academicYear ?? years[0] ?? 0);
   const yearTerms = terms.filter((term) => term.academicYear === academicYear);
-  const filename = `${filenamePrefix}_${selectedTerm ? `${selectedTerm.academicYear}_เทอม${selectedTerm.semester}` : "ข้อมูล"}${scope === "month" && month && year ? `_${year}-${String(month).padStart(2, "0")}` : ""}.${format}`;
+  const selectedRange = filters.startDate && filters.endDate ? `_${filters.startDate}_${filters.endDate}` : "";
+  const filename = `${filenamePrefix}_${selectedTerm ? `${selectedTerm.academicYear}_เทอม${selectedTerm.semester}` : "ข้อมูล"}${selectedRange || (scope === "month" && month && year ? `_${year}-${String(month).padStart(2, "0")}` : "")}.${format}`;
 
   useEffect(() => {
     if (!open) return;
