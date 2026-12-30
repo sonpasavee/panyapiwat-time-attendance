@@ -36,7 +36,6 @@ export default function AdminFilterBar({
   section?: string;
   hiddenFields: Record<string, string>;
 }) {
-  const activeFilterCount = [shopCode, gradeLevel, section].filter(Boolean).length;
   return (
     <AutoSubmitFilterForm method="get" action={action} className="report-filter" role="search">
       {Object.entries(hiddenFields).map(([name, value]) => (
@@ -49,9 +48,6 @@ export default function AdminFilterBar({
         <label htmlFor={`${prefix}-q`} className="sr-only">ค้นหาชื่อ / รหัสนักศึกษา</label>
         <input id={`${prefix}-q`} name="q" type="search" defaultValue={query} placeholder="ค้นหาชื่อ / รหัสนักศึกษา…" maxLength={100} className="input !min-h-[48px] !pl-11" />
       </div>
-      <details className="report-filter-disclosure">
-        <summary>ตัวกรอง ({activeFilterCount})</summary>
-        <div className="report-filter-controls">
       <label htmlFor={`${prefix}-term`} className="sr-only">เลือกภาคเรียน</label>
       <select id={`${prefix}-term`} name={termName} defaultValue={termId} className="input !min-h-[48px] w-full">
         {terms.map((term) => <option key={term.id} value={term.id}>ภาค {term.semester}/{term.academicYear}</option>)}
@@ -76,8 +72,6 @@ export default function AdminFilterBar({
         {pageSizes.map((size) => <option key={size} value={size}>{size} / หน้า</option>)}
       </select>
       <button type="submit" className="btn btn-primary w-full sm:w-28">ค้นหา</button>
-        </div>
-      </details>
     </AutoSubmitFilterForm>
   );
 }
