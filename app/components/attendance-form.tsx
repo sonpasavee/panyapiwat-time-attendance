@@ -5,6 +5,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { CHECK_OUT_MOOD_OPTIONS } from "@/lib/check-out-mood";
 import { useFeedback } from "./feedback";
 import { LoadingSpinner } from "./loading-spinner";
+import Modal from "./modal";
 
 type AttendanceFormProps = {
   action: "check-in" | "check-out";
@@ -283,12 +284,11 @@ export default function AttendanceForm({
             ? "ยืนยันเช็กอิน"
             : "ยืนยันเช็กเอาท์"}
       </button>
-      {showMoodDialog && (
-        <div className="checkout-mood-backdrop">
-          <section className="checkout-mood-dialog" role="dialog" aria-modal="true" aria-labelledby="checkout-mood-title" aria-describedby="checkout-mood-description">
-            <button type="button" className="checkout-mood-close" aria-label="กลับไปแก้ไขข้อมูลเช็กเอาท์" onClick={() => setShowMoodDialog(false)}>×</button>
-            <h2 id="checkout-mood-title">วันนี้ทำงานรู้สึกอย่างไร</h2>
-            <p id="checkout-mood-description">เลือกได้ 1 อย่าง · เจ้าหน้าที่ศูนย์การเรียนเป็นผู้เห็นคำตอบ</p>
+      <Modal open={showMoodDialog} title="วันนี้ทำงานรู้สึกอย่างไร" description="เลือกได้ 1 อย่าง · เจ้าหน้าที่ศูนย์การเรียนเป็นผู้เห็นคำตอบ" busy={isSubmitting} onClose={() => setShowMoodDialog(false)} className="checkout-mood-modal" footer={
+        <button type="button" className="checkout-mood-confirm" disabled={!selectedMood || isSubmitting} onClick={confirmCheckOut}>
+          {isSubmitting ? "กำลังบันทึก…" : "ยืนยันเช็กเอาท์"}
+        </button>
+      }>
             <div className="checkout-mood-options" role="radiogroup" aria-label="อารมณ์หลังทำงาน">
               {CHECK_OUT_MOOD_OPTIONS.map((mood) => (
                 <button
@@ -304,12 +304,7 @@ export default function AttendanceForm({
                 </button>
               ))}
             </div>
-            <button type="button" className="checkout-mood-confirm" disabled={!selectedMood || isSubmitting} onClick={confirmCheckOut}>
-              {isSubmitting ? "กำลังบันทึก…" : "ยืนยันเช็กเอาท์"}
-            </button>
-          </section>
-        </div>
-      )}
+      </Modal>
     </form>
   );
 }

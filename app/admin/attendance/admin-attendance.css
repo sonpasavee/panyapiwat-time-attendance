@@ -406,12 +406,10 @@
 }
 
 .att-modal {
-  width: 100%;
-  max-width: 560px;
-  background: #fff;
-  border-radius: 22px;
-  box-shadow: 0 24px 64px rgba(15, 31, 58, 0.25);
+  width: min(640px, 100%);
 }
+
+.app-modal-content .att-modal-body { padding: 0; }
 
 .att-modal-body {
   padding: 28px 28px 20px;

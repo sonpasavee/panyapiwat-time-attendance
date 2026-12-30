@@ -15,6 +15,7 @@ import {
 import ExportCsvButton from "../../components/export-csv-button";
 import AdminFilterBar from "../../components/admin-filter-bar";
 import { LoadingSpinner } from "../../components/loading-spinner";
+import Modal from "../../components/modal";
 import AttendancePeriodPicker from "./attendance-period-picker";
 
 export type AttendanceRow = {
@@ -220,20 +221,6 @@ export default function AttendanceManager({
     }
     return [...map.entries()];
   }, [rows]);
-
-  useEffect(() => {
-    if (!detailId) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDetailId(null);
-    };
-    document.addEventListener("keydown", onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [detailId]);
 
   useEffect(() => {
     if (!detailId) return;
@@ -500,45 +487,10 @@ export default function AttendanceManager({
         {pager}
       </div>
 
-      {detailId && (
-        <div
-          className="att-overlay"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) closeDetail();
-          }}
-        >
-          <div
-            className="att-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="att-modal-title"
-          >
+      <Modal open={!!detailId} title="รายละเอียดการลงเวลา" onClose={closeDetail} className="att-modal" footer={
+        <button type="button" className="btn btn-outline" onClick={closeDetail}>ปิด</button>
+      }>
             <div className="att-modal-body">
-              <div className="att-modal-head">
-                <h2 id="att-modal-title" className="att-modal-title">
-                  รายละเอียดการลงเวลา
-                </h2>
-                <button
-                  type="button"
-                  aria-label="ปิด"
-                  onClick={() => closeDetail()}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    width: 44,
-                    height: 44,
-                    border: 0,
-                    borderRadius: 12,
-                    background: "transparent",
-                    color: "#5b6b82",
-                    fontSize: 20,
-                    cursor: "pointer",
-                  }}
-                >
-                  ×
-                </button>
-              </div>
 
               {detailError ? (
                 <div role="alert" style={{ margin: "16px 0 0", padding: "10px 14px", borderRadius: 12, background: "#fef2f2", color: "#991b1b", fontSize: 13 }}>
@@ -625,14 +577,7 @@ export default function AttendanceManager({
                 </>
               )}
             </div>
-            <div className="att-modal-foot">
-              <button type="button" className="btn btn-outline" onClick={() => closeDetail()}>
-                ปิด
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      </Modal>
     </div>
   );
 }

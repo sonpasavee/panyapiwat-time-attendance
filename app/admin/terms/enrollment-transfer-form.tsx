@@ -5,6 +5,7 @@ import { useMemo, useState, useTransition, type FormEvent } from "react";
 import { proposedPromotionYearLevel } from "@/services/academic-term.logic";
 import { useFeedback } from "../../components/feedback";
 import { LoadingSpinner } from "../../components/loading-spinner";
+import Modal from "../../components/modal";
 
 export type TransferStudent = {
   id: string;
@@ -193,21 +194,10 @@ export default function EnrollmentTransferForm({
       {message ? <p role="status" className="terms-success">{message}</p> : null}
       {!sourceTermId ? <small>ไม่มีภาคเรียนก่อนหน้าให้เลือกนักศึกษา</small> : null}
     </div>
-    {isPickerOpen ? <div className="terms-modal-backdrop terms-enrollment-backdrop" role="presentation"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !isSubmitting) setIsPickerOpen(false);
-      }}>
-    <section className="terms-enrollment-dialog" role="dialog" aria-modal="true"
-      aria-labelledby="terms-enrollment-title" tabIndex={-1}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && !isSubmitting) setIsPickerOpen(false);
-      }}>
-    <button type="button" className="terms-enrollment-close" aria-label="ปิดหน้าต่างเลือกนักศึกษา"
-      disabled={isSubmitting} onClick={() => setIsPickerOpen(false)}>×</button>
+    <Modal open={isPickerOpen} title="เลือกนักศึกษาเข้าเทอม" busy={isSubmitting} onClose={() => setIsPickerOpen(false)} className="terms-enrollment-dialog">
     <div className="terms-roster-head">
       <div className="terms-roster-heading">
         <div>
-          <h2 id="terms-enrollment-title">เลือกนักศึกษาเข้าเทอม</h2>
           <p>
             {isAnnualPromotion
               ? "เลื่อนชั้นเมื่อขึ้นปีการศึกษาใหม่: ระบบเสนอปีถัดไปให้ปี 1–2 และไม่นำปี 3 ไปเทอมใหม่ นักศึกษาเข้าใหม่ปี 1 ให้นำเข้ารายชื่อแยก"
@@ -344,41 +334,15 @@ export default function EnrollmentTransferForm({
         <button type="submit" className="terms-primary" disabled={isSubmitting || selectedStudents.length === 0}>
           {isSubmitting ? <><LoadingSpinner size={18} hideText label="กำลังเพิ่มนักศึกษา" />กำลังเพิ่ม...</> : `เพิ่ม ${selectedStudents.length} คนเข้าเทอม`}</button></footer>
     </form>
-    </section>
-    </div> : null}
-    {isConfirmOpen ? (
-      <div
-        className="terms-modal-backdrop"
-        role="presentation"
-        onClick={(event) => {
-          if (event.target === event.currentTarget && !isSubmitting) setIsConfirmOpen(false);
-        }}
-      >
-        <section
-          className="terms-confirm-modal"
-          role="dialog"
-          aria-modal="true"
-          tabIndex={-1}
-          aria-labelledby="terms-confirm-title"
-          aria-describedby="terms-confirm-description"
-          onKeyDown={(event) => {
-            if (event.key === "Escape" && !isSubmitting) setIsConfirmOpen(false);
-          }}
-        >
-          <header className="terms-confirm-heading">
-            <span className="terms-confirm-icon" aria-hidden="true">
-              <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="9" cy="8" r="3.2" />
-                <path d="M3.5 19c0-3 2.4-5 5.5-5 1.4 0 2.6.4 3.6 1.1M17 8v6m-3-3h6" />
-              </svg>
-            </span>
-            <div>
-              <h2 id="terms-confirm-title">เพิ่มนักศึกษาเข้า{targetTermLabel}</h2>
-              <p id="terms-confirm-description">
-                ตรวจสอบสรุปด้านล่างก่อนยืนยัน ระบบจะเพิ่มตามชั้นและห้องที่แสดงในตาราง
-              </p>
-            </div>
-          </header>
+    </Modal>
+    <Modal open={isConfirmOpen} title={`เพิ่มนักศึกษาเข้า${targetTermLabel}`} description="ตรวจสอบสรุปด้านล่างก่อนยืนยัน ระบบจะเพิ่มตามชั้นและห้องที่แสดงในตาราง" busy={isSubmitting} onClose={() => setIsConfirmOpen(false)} className="terms-confirm-modal" footer={
+      <>
+        <button type="button" className="terms-confirm-cancel" disabled={isSubmitting} onClick={() => setIsConfirmOpen(false)}>ยกเลิก</button>
+        <button type="button" className="terms-primary" disabled={isSubmitting} onClick={() => void submitTransfer()}>
+          {isSubmitting ? <><LoadingSpinner size={18} hideText label="กำลังเพิ่มนักศึกษา" />กำลังเพิ่ม...</> : `ยืนยันเพิ่ม ${selectedStudents.length} คน`}
+        </button>
+      </>
+    }>
           <div className="terms-confirm-route">
             <div><small>จากเทอม</small><strong>{sourceTermLabel}</strong></div>
             <span className="terms-confirm-arrow" aria-hidden="true">→</span>
@@ -394,16 +358,6 @@ export default function EnrollmentTransferForm({
             ) : null}
           </div>
           <p className="terms-confirm-note">แก้ปีและห้องรายคนได้ในตารางก่อนกดยืนยัน</p>
-          <footer className="terms-confirm-actions">
-            <button type="button" className="terms-confirm-cancel" autoFocus disabled={isSubmitting}
-              onClick={() => setIsConfirmOpen(false)}>ยกเลิก</button>
-            <button type="button" className="terms-primary" disabled={isSubmitting}
-              onClick={() => void submitTransfer()}>
-              {isSubmitting ? <><LoadingSpinner size={18} hideText label="กำลังเพิ่มนักศึกษา" />กำลังเพิ่ม...</> : `ยืนยันเพิ่ม ${selectedStudents.length} คน`}
-            </button>
-          </footer>
-        </section>
-      </div>
-    ) : null}
+    </Modal>
   </>;
 }

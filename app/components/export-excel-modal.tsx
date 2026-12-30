@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { DownloadIcon } from "./report-helpers";
+import Modal from "./modal";
 
 export type DailyExportRow = {
   name: string;
@@ -73,19 +74,6 @@ export default function ExportExcelModal({
     "status",
   ]);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-    };
-  }, [open]);
 
   function toggleColumn(id: ColumnId) {
     setColumns((prev) =>
@@ -182,37 +170,14 @@ export default function ExportExcelModal({
         {triggerLabel}
       </button>
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f1f3a]/45 p-4"
-          onClick={() => setOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="export-title"
-            className="card max-h-[calc(100dvh-2rem)] w-full max-w-[560px] overflow-y-auto p-5 sm:p-8"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 id="export-title" className="m-0 text-[22px] font-bold">
-                  ส่งออกรายงานเป็น Excel
-                </h2>
-                <p className="muted mt-1 text-sm">
-                  เลือกข้อมูลที่ต้องการในไฟล์ .xlsx
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="ปิดหน้าต่างส่งออก"
-                className="btn btn-outline min-h-[44px] min-w-[44px] px-3"
-              >
-                ✕
-              </button>
-            </div>
-
+      <Modal open={open} title="ส่งออกรายงานเป็น Excel" description="เลือกข้อมูลที่ต้องการในไฟล์ .xlsx" busy={busy} onClose={() => setOpen(false)} footer={
+        <>
+          <button type="button" onClick={() => setOpen(false)} disabled={busy} className="btn btn-outline w-full min-[420px]:w-auto">ยกเลิก</button>
+          <button type="button" onClick={handleDownload} disabled={busy || columns.length === 0} className="btn w-full font-semibold text-white disabled:opacity-60 min-[420px]:w-auto" style={{ background: "#0e7a3d" }}>
+            <DownloadIcon />{busy ? "กำลังสร้างไฟล์…" : "ดาวน์โหลด Excel"}
+          </button>
+        </>
+      }>
             <p className="field-label mt-6">ประเภทรางาน</p>
             <div
               role="radiogroup"
@@ -290,28 +255,7 @@ export default function ExportExcelModal({
               </div>
             </div>
 
-            <div className="mt-5 flex flex-col-reverse gap-3 min-[420px]:flex-row min-[420px]:justify-end">
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="btn btn-outline w-full min-[420px]:w-auto"
-              >
-                ยกเลิก
-              </button>
-              <button
-                type="button"
-                onClick={handleDownload}
-                disabled={busy || columns.length === 0}
-                className="btn w-full font-semibold text-white disabled:opacity-60 min-[420px]:w-auto"
-                style={{ background: "#0e7a3d" }}
-              >
-                <DownloadIcon />
-                {busy ? "กำลังสร้างไฟล์…" : "ดาวน์โหลด Excel"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      </Modal>
     </>
   );
 }

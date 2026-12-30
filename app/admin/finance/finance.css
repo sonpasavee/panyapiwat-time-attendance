@@ -505,7 +505,24 @@
   border-radius: 4px;
 }
 
-.fin-monthnav span { min-width: 110px; color: #111827; }
+.fin-monthnav > a,
+.fin-monthnav > span[aria-disabled="true"] {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+}
+
+.fin-monthnav > span:not([aria-disabled="true"]) {
+  min-width: 0;
+  flex: 1 1 auto;
+  color: #111827;
+  text-align: center;
+}
 
 .fin-stats {
   grid-template-columns: repeat(auto-fit, minmax(188px, 1fr));

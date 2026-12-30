@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ConfirmDialog, useFeedback } from "../../components/feedback";
 import { LoadingSpinner } from "../../components/loading-spinner";
+import Modal from "../../components/modal";
 
 export type TermSetting = {
   id: string;
@@ -298,27 +299,12 @@ function TermControls({
         description={`${activeTermLabel ?? "ยังไม่มีเทอมที่เปิดใช้อยู่"} ที่ใช้อยู่จะถูกแทนที่${eligibleCount > enrolledCount ? ` โดยตอนนี้เพิ่มนักศึกษาแล้ว ${enrolledCount} จาก ${eligibleCount} คน` : ""}`}
         confirmLabel={isActivating ? "กำลังเปิดใช้..." : "เปิดใช้เทอม"}
         onCancel={() => setIsActivateConfirmOpen(false)} onConfirm={() => void activate()} busy={isActivating || isSaving} />
-      {isDeactivateConfirmOpen ? (
-        <div className="terms-modal-backdrop" role="presentation"
-          onClick={(event) => {
-            if (event.target === event.currentTarget && !isDeactivating) setIsDeactivateConfirmOpen(false);
-          }}>
-          <section className="terms-action-modal danger" role="dialog" aria-modal="true"
-            aria-labelledby={`deactivate-term-title-${term.id}`} tabIndex={-1}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && !isDeactivating) setIsDeactivateConfirmOpen(false);
-            }}>
-            <header className="terms-action-heading">
-              <span className="terms-action-icon danger" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 2v10" /><path d="M6.2 5.8a8 8 0 1 0 11.6 0" />
-                </svg>
-              </span>
-              <div>
-                <h2 id={`deactivate-term-title-${term.id}`}>ปิดการใช้งาน{termLabel(term)}?</h2>
-                <p>ตรวจสอบผลที่จะเกิดขึ้นก่อนยืนยัน</p>
-              </div>
-            </header>
+      <Modal open={isDeactivateConfirmOpen} title={`ปิดการใช้งาน${termLabel(term)}?`} description="ตรวจสอบผลที่จะเกิดขึ้นก่อนยืนยัน" busy={isDeactivating} onClose={() => setIsDeactivateConfirmOpen(false)} className="terms-deactivate-modal" footer={
+        <>
+          <button type="button" className="terms-confirm-cancel" disabled={isDeactivating} onClick={() => setIsDeactivateConfirmOpen(false)}>ยกเลิก</button>
+          <button type="button" className="terms-danger-confirm" disabled={isDeactivating || !deactivationAcknowledged} onClick={() => void deactivate()}>{isDeactivating ? "กำลังปิดเทอม..." : "ปิดการใช้งานเทอม"}</button>
+        </>
+      }>
             <div className="terms-action-warning">
               เมื่อปิดการใช้งาน <strong>{termLabel(term)}</strong> นักศึกษาจะไม่สามารถลงเวลาในเทอมนี้ได้อีก ข้อมูลที่บันทึกไว้จะยังคงอยู่ในระบบ
             </div>
@@ -328,16 +314,7 @@ function TermControls({
               <span>ฉันเข้าใจและต้องการปิดการใช้งานเทอมนี้</span>
             </label>
             {error ? <p role="alert" className="terms-alert">{error}</p> : null}
-            <footer className="terms-action-buttons">
-              <button type="button" className="terms-confirm-cancel" autoFocus disabled={isDeactivating}
-                onClick={() => setIsDeactivateConfirmOpen(false)}>ยกเลิก</button>
-              <button type="button" className="terms-danger-confirm"
-                disabled={isDeactivating || !deactivationAcknowledged}
-                onClick={() => void deactivate()}>{isDeactivating ? "กำลังปิดเทอม..." : "ปิดการใช้งานเทอม"}</button>
-            </footer>
-          </section>
-        </div>
-      ) : null}
+      </Modal>
     </div>
   );
 }

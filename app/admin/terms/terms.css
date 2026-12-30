@@ -484,6 +484,7 @@
 .terms-danger-confirm{min-height:44px;padding:0 16px;border-radius:9px;font-size:12px}
 .terms-action-modal .terms-alert{font-size:12px}
 @media(max-width:520px){.terms-action-modal,.terms-action-modal.terms-create-modal{width:calc(100vw - 28px);max-height:calc(100vh - 28px);padding:21px 18px 18px;border-radius:17px}.terms-action-heading{grid-template-columns:40px minmax(0,1fr);gap:11px}.terms-action-icon{width:40px;height:40px}.terms-action-heading h2{font-size:16px}.terms-create-fields{gap:12px 9px}.terms-create-fields>label,.terms-create-fields legend{font-size:11px}.terms-create-fields input,.terms-create-fields select{height:40px;font-size:12px}.terms-create-semester{height:40px}.terms-action-buttons{gap:7px}.terms-action-buttons button{padding:0 12px;font-size:11px}}
+@media(max-width:767px){.terms-modal-backdrop{align-items:flex-end;padding:0}.terms-confirm-modal,.terms-action-modal,.terms-enrollment-dialog{width:100%;max-width:none;max-height:90dvh;border-right:0;border-bottom:0;border-left:0;border-radius:12px 12px 0 0}.terms-confirm-modal,.terms-action-modal{padding:20px 16px calc(16px + env(safe-area-inset-bottom))}.terms-create-modal{padding:0}.terms-action-buttons,.terms-confirm-actions{flex-direction:column-reverse}.terms-action-buttons button,.terms-confirm-actions button{width:100%}.terms-enrollment-dialog .terms-roster-head{padding:16px 16px 12px}.terms-enrollment-dialog .terms-transfer-footer{padding-bottom:calc(12px + env(safe-area-inset-bottom))}}
 
 .terms-existing .terms-setting-footer{display:block;margin-top:13px;padding-top:11px;border-top:1px solid #edf1f7}
 .terms-existing .terms-date-save-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;color:#8a5a00;font-size:11px}
@@ -1284,3 +1285,15 @@
   .terms-pagination > div { width: 100%; justify-content: space-between; }
 }
  .terms-field-error { display: block; margin-top: 4px; color: #b42318; font-size: 12px; }
+@media(max-width:767px){.terms-modal-backdrop{align-items:flex-end;padding:0}.terms-confirm-modal,.terms-action-modal,.terms-enrollment-dialog{width:100%;max-width:none;max-height:90dvh;border-right:0;border-bottom:0;border-left:0;border-radius:12px 12px 0 0}.terms-confirm-modal,.terms-action-modal{padding:20px 16px calc(16px + env(safe-area-inset-bottom))}.terms-action-buttons,.terms-confirm-actions{flex-direction:column-reverse}.terms-action-buttons button,.terms-confirm-actions button{width:100%}.terms-enrollment-dialog .terms-roster-head{padding:16px 16px 12px}.terms-enrollment-dialog .terms-transfer-footer{padding-bottom:calc(12px + env(safe-area-inset-bottom))}}
+.app-modal.terms-deactivate-modal,.app-modal.terms-confirm-modal{width:min(520px,100%);max-height:90dvh;overflow:visible;padding:0;border-radius:12px;box-shadow:none}
+.app-modal.terms-enrollment-dialog{width:min(1080px,100%);max-height:90dvh;overflow:visible;padding:0;border-radius:12px}
+.app-modal.terms-enrollment-dialog>.app-modal-content{display:flex;overflow:hidden;flex-direction:column;padding:0}
+.app-modal.terms-enrollment-dialog .terms-roster-head{flex:none;padding:16px 20px 12px}
+.app-modal.terms-confirm-modal .terms-confirm-route{margin-top:0}
+.terms-deactivate-modal .terms-action-warning{margin:0 0 16px}
+.terms-deactivate-modal .terms-deactivate-ack{display:flex;align-items:flex-start;gap:8px}
+.terms-deactivate-modal .terms-deactivate-ack input{width:20px;height:20px;flex:none}
+.terms-deactivate-modal .terms-danger-confirm{min-height:44px;padding:8px 16px;border:1px solid #c81e1e;border-radius:6px;background:#c81e1e;color:#fff;font:inherit;font-weight:600}
+@media(max-width:767px){.app-modal.terms-deactivate-modal .terms-danger-confirm{width:100%}}
+@media(max-width:767px){.app-modal.terms-create-modal .terms-create-fields,.app-modal.terms-enrollment-dialog .terms-term-pickers{grid-template-columns:minmax(0,1fr)}.app-modal.terms-enrollment-dialog .terms-transfer-footer{grid-template-columns:minmax(0,1fr)}.app-modal.terms-enrollment-dialog .terms-transfer-footer>*{width:100%}.app-modal.terms-enrollment-dialog .terms-roster-head{padding-right:16px}}

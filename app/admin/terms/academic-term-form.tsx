@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { LoadingSpinner } from "../../components/loading-spinner";
 import { useFeedback } from "../../components/feedback";
+import Modal from "../../components/modal";
 
 type ExistingTermRange = {
   academicYear: number;
@@ -125,38 +126,15 @@ export default function AcademicTermForm({
         <span aria-hidden="true">＋</span> สร้างภาคเรียนใหม่
       </button>
       {message ? <p role="status" className="terms-success">{message}</p> : null}
-      {isOpen ? (
-        <div
-          className="terms-modal-backdrop"
-          role="presentation"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) closeModal();
-          }}
-        >
-          <section
-            className="terms-action-modal terms-create-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="create-term-title"
-            aria-describedby="create-term-description"
-            tabIndex={-1}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") closeModal();
-            }}
-          >
-            <header className="terms-action-heading">
-              <span className="terms-action-icon" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3.5" y="5" width="17" height="16" rx="2.5" />
-                  <path d="M7.5 3v4M16.5 3v4M4 9.5h16M12 12v5m-2.5-2.5h5" />
-                </svg>
-              </span>
-              <div>
-                <h2 id="create-term-title">สร้างภาคเรียนใหม่</h2>
-                <p id="create-term-description">กำหนดวันเริ่มและวันสิ้นสุดเพื่อควบคุมการลงเวลาและกรองข้อมูลของแต่ละเทอม</p>
-              </div>
-            </header>
-            <form onSubmit={handleSubmit} className="terms-create-modal-form" noValidate>
+      <Modal open={isOpen} title="สร้างภาคเรียนใหม่" description="กำหนดวันเริ่มและวันสิ้นสุดเพื่อควบคุมการลงเวลาและกรองข้อมูลของแต่ละเทอม" busy={isSubmitting} onClose={closeModal} className="terms-create-modal" footer={
+        <>
+          <button type="button" className="terms-confirm-cancel" disabled={isSubmitting} onClick={closeModal}>ยกเลิก</button>
+          <button type="submit" form="create-term-form" className="terms-primary" disabled={isSubmitting}>
+            {isSubmitting ? <><LoadingSpinner size={18} hideText label="กำลังสร้างภาคเรียน" />กำลังสร้าง...</> : `สร้างภาคเรียน ${semester}/${academicYear}`}
+          </button>
+        </>
+      }>
+            <form id="create-term-form" onSubmit={handleSubmit} className="terms-create-modal-form" noValidate>
               <div className="terms-create-fields">
                 <label>
                   ปีการศึกษา (พ.ศ.)
@@ -193,17 +171,8 @@ export default function AcademicTermForm({
               </div>
               <p className="terms-create-hint">ตั้งค่าวันภายหลังได้ แต่ต้องกำหนดก่อนเปิดใช้งาน และช่วงวันนี้ใช้กับการลงเวลา รายงาน การเงิน และการลา</p>
               {error ? <p role="alert" className="terms-alert">{error}</p> : null}
-              <footer className="terms-action-buttons">
-                <button type="button" className="terms-confirm-cancel" autoFocus disabled={isSubmitting}
-                  onClick={closeModal}>ยกเลิก</button>
-                <button type="submit" className="terms-primary" disabled={isSubmitting}>
-                  {isSubmitting ? <><LoadingSpinner size={18} hideText label="กำลังสร้างภาคเรียน" />กำลังสร้าง...</> : `สร้างภาคเรียน ${semester}/${academicYear}`}
-                </button>
-              </footer>
             </form>
-          </section>
-        </div>
-      ) : null}
+      </Modal>
     </div>
   );
 }

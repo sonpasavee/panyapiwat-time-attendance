@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Pager from "../../components/pager";
 import { LoadingSpinner } from "../../components/loading-spinner";
 import { useFeedback } from "../../components/feedback";
+import Modal from "../../components/modal";
 
 export type ManagerUser = {
   id: string;
@@ -335,33 +336,6 @@ export default function UsersManager({
   const [editEnrollmentMode, setEditEnrollmentMode] = useState<"current" | "new">("current");
   const [formRole, setFormRole] = useState<"STUDENT" | "ADMIN">("STUDENT");
   const [formActive, setFormActive] = useState(true);
-
-  const modalOpen = adding || editing !== null;
-
-  useEffect(() => {
-    if (!modalOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && confirmingDelete) {
-        setConfirmingDelete(false);
-        setDeleteConfirmText("");
-      } else if (event.key === "Escape") {
-        setAdding(false);
-        setEditing(null);
-        setModalError(null);
-        setConfirmingDelete(false);
-        setConfirmingReset(false);
-        setDeleteConfirmText("");
-        setTempPassword(null);
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previous;
-    };
-  }, [modalOpen, confirmingDelete]);
 
   useEffect(() => {
     if (!deletedNotice) return;
@@ -1100,38 +1074,15 @@ export default function UsersManager({
         />
       </div>
 
-      {adding && (
-        <div
-          className="users-overlay"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeModal();
-          }}
-        >
-          <div
-            className="users-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="users-add-title"
-          >
+      <Modal open={adding} title="เพิ่มนักศึกษา" description="กรอกข้อมูลเพื่อสร้างบัญชีผู้ใช้ใหม่" busy={saving} onClose={closeModal} className="users-modal" footer={
+        <>
+          <button type="button" className="btn btn-outline" disabled={saving} onClick={closeModal}>ยกเลิก</button>
+          <button type="button" className="btn btn-primary" disabled={saving} onClick={saveAdd}>
+            {saving ? <><LoadingSpinner size={18} hideText label="กำลังเพิ่มผู้ใช้" />กำลังบันทึก…</> : "เพิ่มนักศึกษา"}
+          </button>
+        </>
+      }>
             <div className="users-modal-body">
-              <div className="users-modal-head">
-                <div>
-                  <h2 id="users-add-title" className="users-modal-title">
-                    เพิ่มนักศึกษา
-                  </h2>
-                  <p className="users-modal-sub">
-                    กรอกข้อมูลเพื่อสร้างบัญชีผู้ใช้ใหม่
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="users-close"
-                  aria-label="ปิด"
-                  onClick={closeModal}
-                >
-                  ×
-                </button>
-              </div>
 
               <div className="users-field">
                 <label htmlFor="users-add-name" className="field-label">
@@ -1268,59 +1219,11 @@ export default function UsersManager({
                 </p>
               )}
             </div>
-            <div
-              className="users-modal-foot"
-              style={{ justifyContent: "flex-end" }}
-            >
-              <div className="users-foot-group">
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  onClick={closeModal}
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={saving}
-                  onClick={saveAdd}
-                >
-                  {saving ? <><LoadingSpinner size={18} hideText label="กำลังเพิ่มผู้ใช้" />กำลังบันทึก…</> : "เพิ่มนักศึกษา"}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      </Modal>
 
-      {editing && !confirmingDelete && (
-        <div
-          className="users-overlay users-edit-overlay"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeModal();
-          }}
-        >
-          <div
-            className="users-modal users-edit-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="users-edit-title"
-          >
+      <Modal open={!!editing && !confirmingDelete} title="แก้ไขข้อมูลนักศึกษา" busy={saving} onClose={closeModal} className="users-edit-modal">
+            {editing ? <>
             <div className="users-edit-header">
-              <div className="users-modal-head users-edit-title-row">
-                <h2 id="users-edit-title" className="users-modal-title">
-                  แก้ไขข้อมูลนักศึกษา
-                </h2>
-                <button
-                  type="button"
-                  className="users-close"
-                  aria-label="ปิด"
-                  onClick={closeModal}
-                >
-                  ×
-                </button>
-              </div>
               <div className="users-modal-user users-edit-user">
                 <span
                   className="users-avatar"
@@ -1663,30 +1566,17 @@ export default function UsersManager({
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
-      {editing && confirmingDelete && (
-        <div
-          className="users-overlay users-delete-overlay"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !saving) {
-              setConfirmingDelete(false);
-              setDeleteConfirmText("");
-              setModalError(null);
-            }
-          }}
-        >
-          <div
-            className="users-delete-modal"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="users-delete-title"
-            aria-describedby="users-delete-description"
-          >
-            <div className="users-delete-icon" aria-hidden="true">!</div>
-            <h2 id="users-delete-title">{editing.role === "STUDENT" ? "ลบนักศึกษาถาวร?" : "ลบบัญชีผู้ใช้ถาวร?"}</h2>
-            <p className="users-delete-subtitle">การลบนี้ย้อนกลับไม่ได้</p>
+            </> : null}
+      </Modal>
+      <Modal open={!!editing && confirmingDelete} title={editing?.role === "STUDENT" ? "ลบนักศึกษาถาวร?" : "ลบบัญชีผู้ใช้ถาวร?"} description="การลบนี้ย้อนกลับไม่ได้" busy={saving} onClose={() => { setConfirmingDelete(false); setDeleteConfirmText(""); setModalError(null); }} className="users-delete-modal-shell" footer={
+        <>
+          <button type="button" className="btn btn-outline" disabled={saving} onClick={() => { setConfirmingDelete(false); setDeleteConfirmText(""); setModalError(null); }}>ยกเลิก</button>
+          <button type="button" className="users-delete-button" disabled={saving || deleteConfirmText.trim() !== (editing?.studentId ?? (editing ? fullNameOf(editing) : ""))} onClick={deleteUser}>
+            {saving ? <><LoadingSpinner size={18} hideText label="กำลังลบผู้ใช้" />กำลังลบ…</> : "ลบถาวร"}
+          </button>
+        </>
+      }>
+            {editing ? <>
             <div className="users-delete-user">
               <span className="users-avatar" data-tone={avatarTone(editing.id)} aria-hidden="true">
                 {(editing.firstName || "?").charAt(0)}
@@ -1696,7 +1586,7 @@ export default function UsersManager({
                 <span>{editing.studentId ?? "ไม่มีรหัสนักศึกษา"}{editing.shopCode ? ` · ${editing.shopCode}` : ""}</span>
               </div>
             </div>
-            <div id="users-delete-description" className="users-delete-warning">
+            <div className="users-delete-warning">
               <strong>โปรดตรวจสอบก่อนลบ</strong>
               <p>ระบบจะปฏิเสธการลบหากบัญชีมีประวัติการลงเวลาหรือการลา และไม่อนุญาตให้ลบบัญชีของตนเอง</p>
             </div>
@@ -1718,32 +1608,9 @@ export default function UsersManager({
               />
             </div>
             {modalError && <p className="users-alert" role="alert">{modalError}</p>}
-            <div className="users-delete-actions">
-              <button
-                type="button"
-                className="btn btn-outline"
-                disabled={saving}
-                onClick={() => {
-                  setConfirmingDelete(false);
-                  setDeleteConfirmText("");
-                  setModalError(null);
-                }}
-              >
-                ยกเลิก
-              </button>
-              <button
-                type="button"
-                className="users-delete-button"
-                disabled={saving || deleteConfirmText.trim() !== (editing.studentId ?? fullNameOf(editing))}
-                onClick={deleteUser}
-              >
-                {saving ? <><LoadingSpinner size={18} hideText label="กำลังลบผู้ใช้" />กำลังลบ…</> : "ลบถาวร"}
-              </button>
-            </div>
             <p className="users-delete-note">หากมีข้อมูลประวัติ ระบบจะแจ้งและยกเลิกการลบโดยอัตโนมัติ</p>
-          </div>
-        </div>
-      )}
+            </> : null}
+      </Modal>
       {deletedNotice && (
         <div className="users-delete-toast" role="status">
           <span aria-hidden="true">✓</span>

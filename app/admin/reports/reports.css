@@ -55,4 +55,9 @@
   .admin-reports-head > .btn {
     width: 100%;
   }
+
+  .admin-reports-head > .card { min-width: 0; }
+  .admin-reports-head > .card > :first-child,
+  .admin-reports-head > .card > :last-child { width: 44px; min-width: 44px; flex: none; }
+  .admin-reports-head > .card > :nth-child(2) { min-width: 0; flex: 1; text-align: center; }
 }

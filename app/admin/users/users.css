@@ -672,6 +672,12 @@
   }
 }
 
+@media (max-width: 767px) {
+  .users-overlay { align-items: flex-end; padding: 0; }
+  .users-modal,.users-edit-modal,.users-delete-modal { width: 100%; max-width: none; max-height: 90dvh; border-radius: 12px 12px 0 0; }
+  .users-modal-body { padding: 16px; }
+}
+
 /* Enrollment tabs and instant filters */
 .users-filter-panel {
   overflow: hidden;
@@ -1841,3 +1847,10 @@
   }
 }
 .users-table-loading{display:flex;min-height:240px;align-items:center;justify-content:center;padding:24px}
+@media(max-width:767px){.users-overlay{align-items:flex-end;padding:0}.users-modal,.users-edit-modal,.users-delete-modal{width:100%;max-width:none;max-height:90dvh;border-radius:12px 12px 0 0}.users-modal-body{padding:16px}}
+.app-modal.users-edit-modal{width:min(760px,100%);max-height:90dvh;overflow:hidden}
+.app-modal.users-edit-modal>.app-modal-content{display:flex;overflow:hidden;flex-direction:column;padding:0}
+.app-modal.users-edit-modal .users-edit-header{flex:none}
+.app-modal.users-edit-modal .users-edit-scroll{flex:1}
+.app-modal.users-edit-modal .users-edit-footer{flex:none;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+@media(max-width:767px){.app-modal.users-modal .users-field-row,.app-modal.users-edit-modal .users-edit-grid{grid-template-columns:minmax(0,1fr)}}

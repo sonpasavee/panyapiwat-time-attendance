@@ -1,5 +1,6 @@
 import { cache } from "react";
 import Link from "next/link";
+import MobileAccountMenu from "./mobile-account-menu";
 
 import { currentUser } from "@/lib/auth";
 import { getUserProfile } from "@/services/user.service";
@@ -52,6 +53,11 @@ export async function SidebarUserCard() {
   );
 }
 
+export async function MobileAccountMenuCard() {
+  const user = await getShellUser();
+  return <MobileAccountMenu name={user?.name ?? "–"} roleLabel={user?.roleLabel ?? ""} />;
+}
+
 export function SidebarUserCardFallback() {
   return (
     <div aria-hidden="true" className="shell-user-card shell-user-card-fallback animate-pulse">
@@ -59,4 +65,8 @@ export function SidebarUserCardFallback() {
       <div className="h-3.5 w-40 rounded bg-[#e3e9f2]" />
     </div>
   );
+}
+
+export function MobileAccountMenuFallback() {
+  return <div aria-hidden="true" className="mobile-account-fallback" />;
 }

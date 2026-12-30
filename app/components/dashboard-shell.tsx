@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import DashboardNav, { type NavItem } from "./dashboard-nav";
 import LogoutButton from "./logout-button";
+import { MobileAccountMenuCard, MobileAccountMenuFallback } from "./shell-user";
 import {
   SidebarUserCard,
   SidebarUserCardFallback,
@@ -100,16 +101,15 @@ export default function DashboardShell({
     <div className="dashboard-app min-h-screen">
       {/* Mobile top bar */}
       <header className="dashboard-mobile-header sticky top-0 z-30 flex items-center gap-3 lg:hidden">
+        <DashboardNav items={items} orientation="mobile" />
         <div className="dashboard-header-brand min-w-0 flex-1">
-          <p className="m-0 truncate text-[15px] font-bold leading-tight">
+          <p className="m-0 text-[15px] font-bold leading-tight">
             ศูนย์การเรียนปัญญาภิวัฒน์ขอนแก่น
           </p>
         </div>
-        <Suspense fallback={<SidebarUserCardFallback />}>
-          <SidebarUserCard />
+        <Suspense fallback={<MobileAccountMenuFallback />}>
+          <MobileAccountMenuCard />
         </Suspense>
-        <DashboardNav items={items} orientation="mobile" />
-        <LogoutButton compact />
       </header>
 
       <div className="dashboard-layout flex w-full items-start">
