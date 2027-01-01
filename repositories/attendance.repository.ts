@@ -139,7 +139,9 @@ export async function listAdminAttendance(
           },
         },
       },
-      orderBy: [{ workDate: sort }, { id: sort }],
+      // Keep records within each day ordered by the actual check-in time.
+      // The caller applies skip/take after this ordering, so pagination stays consistent.
+      orderBy: [{ workDate: sort }, { checkInAt: sort }, { id: sort }],
       skip,
       take,
     }),
@@ -174,6 +176,32 @@ export async function countCheckOutMoods(where: Prisma.AttendanceWhereInput) {
   const notGood = rows.find((row) => row.checkOutMood === "NOT_GOOD")?._count._all ?? 0;
   const noMood = rows.find((row) => row.checkOutMood === null)?._count._all ?? 0;
   return { good, neutral, notGood, noMood, answered: good + neutral + notGood };
+}
+
+export async function getStudentMoodStats(userId: string, academicTermId: string) {
+  const where = {
+    userId,
+    academicTermId,
+    checkOutAt: { not: null },
+  } satisfies Prisma.AttendanceWhereInput;
+  const [checkedOutCount, moodRows, recent] = await Promise.all([
+    prisma.attendance.count({ where }),
+    prisma.attendance.groupBy({ by: ["checkOutMood"], where, _count: { _all: true } }),
+    prisma.attendance.findMany({
+      where,
+      select: { workDate: true, checkOutAt: true, checkOutMood: true },
+      orderBy: { checkOutAt: "desc" },
+      take: 5,
+    }),
+  ]);
+  const countFor = (mood: "GOOD" | "NEUTRAL" | "NOT_GOOD") =>
+    moodRows.find((row) => row.checkOutMood === mood)?._count._all ?? 0;
+  return {
+    checkedOutCount,
+    answeredCount: countFor("GOOD") + countFor("NEUTRAL") + countFor("NOT_GOOD"),
+    counts: { good: countFor("GOOD"), neutral: countFor("NEUTRAL"), notGood: countFor("NOT_GOOD") },
+    recent,
+  };
 }
 
 export function countMonthlyAttendanceDays(range: {

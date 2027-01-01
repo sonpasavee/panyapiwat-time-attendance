@@ -48,6 +48,16 @@ type Filters = {
 
 type TermOption = { id: string; academicYear: number; semester: number };
 type ClassGroupOption = { yearLevel: number; section: string };
+type MoodStats = {
+  checkedOutCount: number;
+  answeredCount: number;
+  counts: { good: number; neutral: number; notGood: number };
+  recent: Array<{
+    workDate: string;
+    checkOutAt: string | null;
+    checkOutMood: "GOOD" | "NEUTRAL" | "NOT_GOOD" | null;
+  }>;
+};
 
 const AVATAR_TONES = ["blue", "green", "yellow", "pink", "lavender"] as const;
 
@@ -241,6 +251,48 @@ function PencilIcon() {
   );
 }
 
+function formatMoodDate(value: string) {
+  return new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", day: "numeric", month: "short", year: "numeric" })
+    .format(new Date(`${value.slice(0, 10)}T00:00:00Z`));
+}
+
+function MoodStatsView({ stats }: { stats: MoodStats }) {
+  const answered = stats.answeredCount;
+  const percentage = (count: number) => answered ? Math.round((count / answered) * 100) : 0;
+  const cards = [
+    { key: "good", label: "ดี", emoji: "😊", count: stats.counts.good, tone: "good" },
+    { key: "neutral", label: "เฉย ๆ", emoji: "😐", count: stats.counts.neutral, tone: "neutral" },
+    { key: "notGood", label: "ไม่ค่อยดี", emoji: "😕", count: stats.counts.notGood, tone: "not-good" },
+  ];
+  const moodLabel = (mood: MoodStats["recent"][number]["checkOutMood"]) =>
+    mood === "GOOD" ? "ดี" : mood === "NEUTRAL" ? "เฉย ๆ" : mood === "NOT_GOOD" ? "ไม่ค่อยดี" : "ไม่ได้ตอบ";
+  return (
+    <>
+      <p className="users-mood-answer-count">ตอบ {answered} จาก {stats.checkedOutCount} ครั้ง</p>
+      {answered === 0 ? <p className="users-mood-empty">ยังไม่มีข้อมูลอารมณ์</p> : (
+        <>
+          <div className="users-mood-cards">
+            {cards.map((card) => <div key={card.key} className={`users-mood-card users-mood-card--${card.tone}`}>
+              <strong>{card.emoji} {card.label}</strong>
+              <span><b>{card.count}</b> ครั้ง · {percentage(card.count)}%</span>
+            </div>)}
+          </div>
+          <div className="users-mood-bar" aria-label="สัดส่วนอารมณ์">
+            {cards.map((card) => <span key={card.key} className={`users-mood-bar-segment users-mood-bar-segment--${card.tone}`} style={{ width: `${percentage(card.count)}%` }} />)}
+          </div>
+        </>
+      )}
+      {stats.checkedOutCount > 0 ? <div className="users-mood-recent">
+        <h4>5 ครั้งล่าสุด</h4>
+        {stats.recent.map((item) => <div className="users-mood-recent-row" key={`${item.workDate}-${item.checkOutAt}`}>
+          <span>{formatMoodDate(item.workDate)}</span>
+          <strong data-mood={item.checkOutMood ?? "NONE"}>{moodLabel(item.checkOutMood)}</strong>
+        </div>)}
+      </div> : null}
+    </>
+  );
+}
+
 function Switch({
   checked,
   onChange,
@@ -310,6 +362,10 @@ export default function UsersManager({
   const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [tableError, setTableError] = useState<string | null>(null);
   const [pendingToggle, setPendingToggle] = useState<string | null>(null);
+  const [studentDetail, setStudentDetail] = useState<ManagerUser | null>(null);
+  const [moodStats, setMoodStats] = useState<MoodStats | null>(null);
+  const [moodStatsError, setMoodStatsError] = useState<string | null>(null);
+  const [moodStatsRetry, setMoodStatsRetry] = useState(0);
 
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<ManagerUser | null>(null);
@@ -336,6 +392,33 @@ export default function UsersManager({
   const [editEnrollmentMode, setEditEnrollmentMode] = useState<"current" | "new">("current");
   const [formRole, setFormRole] = useState<"STUDENT" | "ADMIN">("STUDENT");
   const [formActive, setFormActive] = useState(true);
+
+  function openStudentDetail(user: ManagerUser) {
+    setStudentDetail(user);
+    setMoodStats(null);
+    setMoodStatsError(null);
+  }
+
+  function closeStudentDetail() {
+    setStudentDetail(null);
+    setMoodStats(null);
+    setMoodStatsError(null);
+  }
+
+  useEffect(() => {
+    if (!studentDetail) return;
+    let cancelled = false;
+    fetch(`/api/admin/users/${studentDetail.id}/mood-stats?academicTermId=${encodeURIComponent(academicTermId)}`)
+      .then(async (response) => {
+        const body = await response.json();
+        if (!response.ok) throw new Error("โหลดสถิติอารมณ์ไม่สำเร็จ");
+        if (!cancelled) setMoodStats(body as MoodStats);
+      })
+      .catch(() => {
+        if (!cancelled) setMoodStatsError("โหลดสถิติอารมณ์ไม่สำเร็จ กรุณาลองอีกครั้ง");
+      });
+    return () => { cancelled = true; };
+  }, [studentDetail, academicTermId, moodStatsRetry]);
 
   useEffect(() => {
     if (!deletedNotice) return;
@@ -993,7 +1076,7 @@ export default function UsersManager({
               </thead>
               <tbody>
                 {users.map((user) => (
-                  <tr key={user.id}>
+                  <tr key={user.id} className={user.role === "STUDENT" ? "users-student-row" : undefined}>
                     <td>
                       <span className="users-name">
                         <span
@@ -1003,7 +1086,17 @@ export default function UsersManager({
                         >
                           {(user.firstName || "?").charAt(0)}
                         </span>
-                        {fullNameOf(user)}
+                        {user.role === "STUDENT" ? (
+                          <button
+                            type="button"
+                            className="users-student-name-button"
+                            onClick={() => openStudentDetail(user)}
+                            aria-label={`ดูรายละเอียดของ ${fullNameOf(user)}`}
+                          >
+                            <span className="users-student-name">{fullNameOf(user)}</span>
+                            <span className="users-detail-link">ดูรายละเอียด ›</span>
+                          </button>
+                        ) : fullNameOf(user)}
                       </span>
                     </td>
                     <td>{user.studentId ?? "–"}</td>
@@ -1073,6 +1166,37 @@ export default function UsersManager({
           summary={`ผลลัพธ์ ${initialTotal} รายการ`}
         />
       </div>
+
+      <Modal open={!!studentDetail} title="รายละเอียดนักศึกษา" onClose={closeStudentDetail} className="users-student-detail-modal">
+        {studentDetail ? (
+          <div className="users-student-detail-body">
+            <div className="users-student-detail-head">
+              <span className="users-avatar" data-tone={avatarTone(studentDetail.id)} aria-hidden="true">
+                {(studentDetail.firstName || "?").charAt(0)}
+              </span>
+              <div>
+                <h3>{fullNameOf(studentDetail)}</h3>
+                <p>
+                  รหัสนักศึกษา {studentDetail.studentId ?? "–"} · ร้าน {studentDetail.shopCode ?? "–"} · ปี {studentDetail.yearLevel ?? "–"} · ห้อง {studentDetail.section ?? "–"}
+                </p>
+              </div>
+            </div>
+            <section className="users-mood-section" aria-labelledby="users-mood-title">
+              <h3 id="users-mood-title">อารมณ์หลังทำงาน</h3>
+              <p className="users-mood-term">
+                ภาค {termOptions.find((term) => term.id === academicTermId)?.semester ?? "–"}/{termOptions.find((term) => term.id === academicTermId)?.academicYear ?? "–"}
+              </p>
+              {!moodStats && !moodStatsError ? <div className="users-mood-loading"><LoadingSpinner size={40} /></div> : null}
+              {moodStatsError ? (
+                <div className="users-alert" role="alert">
+                  <p>{moodStatsError}</p>
+                  <button type="button" className="btn btn-outline" onClick={() => { setMoodStats(null); setMoodStatsError(null); setMoodStatsRetry((value) => value + 1); }}>ลองอีกครั้ง</button>
+                </div>
+              ) : moodStats ? <MoodStatsView stats={moodStats} /> : null}
+            </section>
+          </div>
+        ) : null}
+      </Modal>
 
       <Modal open={adding} title="เพิ่มนักศึกษา" description="กรอกข้อมูลเพื่อสร้างบัญชีผู้ใช้ใหม่" busy={saving} onClose={closeModal} className="users-modal" footer={
         <>

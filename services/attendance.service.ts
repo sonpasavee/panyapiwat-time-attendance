@@ -5,6 +5,7 @@ import {
   checkoutAttendance,
   countAttendance,
   countCheckOutMoods,
+  getStudentMoodStats as getStudentMoodStatsRecord,
   countMonthlyAttendanceDays as countMonthlyAttendanceDaysRecord,
   createAttendance,
   findActiveAcademicTerm,
@@ -429,6 +430,10 @@ export async function getAdminAttendanceStats(
 
 export function getAdminCheckOutMoodStats(where: Prisma.AttendanceWhereInput) {
   return countCheckOutMoods(where);
+}
+
+export function getAdminStudentMoodStats(userId: string, academicTermId: string) {
+  return getStudentMoodStatsRecord(userId, academicTermId);
 }
 
 export async function getAdminAttendanceDailyStatuses(

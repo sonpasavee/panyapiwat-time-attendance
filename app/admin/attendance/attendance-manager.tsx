@@ -302,7 +302,7 @@ export default function AttendanceManager({
       <div className="att-head">
         <div>
           <h1>การลงเวลา</h1>
-          <p>รายการลงเวลาเข้า–ออกงานของนักศึกษา · แตะแถวเพื่อดูรูปและรายละเอียด</p>
+          <p>รายการลงเวลาเข้า–ออกงานของนักศึกษา · กดชื่อนักศึกษาเพื่อดูรูปและรายละเอียด</p>
         </div>
         <div className="att-head-actions">
           <AttendancePeriodPicker
@@ -371,6 +371,10 @@ export default function AttendanceManager({
       </div>
 
       <div className="card att-table-card">
+        <div className="att-table-hint" role="note">
+          <span aria-hidden="true">ⓘ</span>
+          <span>กดที่ชื่อนักศึกษา เพื่อดูรายละเอียดการลงเวลา รูปถ่าย อารมณ์หลังทำงาน และเงินส่วนตัว</span>
+        </div>
         {groups.length === 0 ? (
           <p className="muted px-6 py-6 text-sm">ไม่พบข้อมูลตามเงื่อนไข</p>
         ) : (
@@ -381,7 +385,15 @@ export default function AttendanceManager({
                 <tr>
                   <th scope="col">นักศึกษา</th>
                   <th scope="col">ร้าน</th>
-                  <th scope="col">เช็กอิน</th>
+                  <th scope="col">
+                    <Link
+                      className="att-checkin-sort"
+                      href={withParams(linkBase, { sort: filters.sort === "desc" ? "asc" : "desc" })}
+                      aria-label={`เรียงเช็กอิน${filters.sort === "desc" ? "เก่าไปใหม่" : "ใหม่ไปเก่า"}`}
+                    >
+                      เช็กอิน {filters.sort === "desc" ? "↓" : "↑"}
+                    </Link>
+                  </th>
                   <th scope="col">เช็กเอาท์</th>
                   <th scope="col">ชั่วโมงทำงาน</th>
                   <th scope="col">สถานะ</th>
@@ -396,9 +408,7 @@ export default function AttendanceManager({
                           {dateISO === todayISO ? "วันนี้ · " : ""}
                           {fmtWeekday(dateISO)} {fmtFullDate(dateISO)} · {list.length} รายการ
                         </span>
-                        {groups[0]?.[0] === dateISO ? <Link className="att-date-sort" href={withParams(linkBase, { sort: filters.sort === "desc" ? "asc" : "desc" })} aria-label={`เรียงวันที่${filters.sort === "desc" ? "เก่าไปใหม่" : "ใหม่ไปเก่า"}`}>
-                          วันที่ {filters.sort === "desc" ? "ใหม่ → เก่า" : "เก่า → ใหม่"}
-                        </Link> : null}
+                        {groups[0]?.[0] === dateISO ? <span className="att-date-sort">เช็กอินล่าสุดอยู่บนสุด</span> : null}
                       </span>
                     </td>
                   </tr>
@@ -406,12 +416,27 @@ export default function AttendanceManager({
                     const st = rowStatus(r, todayISO);
                     const hours = fmtHours(r.workMinutes);
                     return (
-                      <tr key={r.id}>
+                      <tr
+                        key={r.id}
+                        className="att-data-row"
+                        tabIndex={0}
+                        onClick={() => openDetail(r.id)}
+                        onKeyDown={(event) => {
+                          if (event.target !== event.currentTarget) return;
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            openDetail(r.id);
+                          }
+                        }}
+                      >
                         <td>
                           <span className="att-user">
                             <button
                               type="button"
-                              onClick={() => openDetail(r.id)}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                openDetail(r.id);
+                              }}
                               aria-label={`ดูรายละเอียดของ ${r.user.firstName} ${r.user.lastName}`}
                             >
                               <span className="att-avatar" data-tone={toneOf(r.user.id)} aria-hidden="true">
@@ -422,6 +447,7 @@ export default function AttendanceManager({
                                   {r.user.firstName} {r.user.lastName}
                                 </span>
                                 <span className="att-userid">{r.user.studentId ?? "–"}</span>
+                                <span className="att-user-detail-link">ดูรายละเอียด ›</span>
                               </span>
                             </button>
                           </span>
@@ -458,6 +484,7 @@ export default function AttendanceManager({
                                   target="_blank"
                                   rel="noreferrer"
                                   aria-label={`ดูรูปเช็กเอาท์ของ ${r.user.firstName}`}
+                                  onClick={(e) => e.stopPropagation()}
                                 >
                                   <CameraIcon />
                                 </a>

@@ -8,6 +8,7 @@ import {
   checkOut,
   getAdminAttendanceById,
   getAdminAttendanceDailyStatuses,
+  getAdminStudentMoodStats,
   getMyAttendanceById,
   getTodayAttendance,
   listAdminAttendance,
@@ -282,6 +283,19 @@ export const listUserAttendanceController: RequestWithParamsController<{
         totalPages: Math.ceil(total / pageSize),
       },
     });
+  } catch (error) {
+    return handleError(error);
+  }
+};
+
+export const getAdminStudentMoodStatsController: RequestWithParamsController<{
+  userId: string;
+}> = async (request, context) => {
+  try {
+    await requireUser("ADMIN");
+    const { userId } = await context.params;
+    const academicTermId = idSchema.parse(new URL(request.url).searchParams.get("academicTermId"));
+    return json(await getAdminStudentMoodStats(idSchema.parse(userId), academicTermId));
   } catch (error) {
     return handleError(error);
   }
