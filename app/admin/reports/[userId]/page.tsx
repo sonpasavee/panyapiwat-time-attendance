@@ -28,8 +28,6 @@ import {
   todayISO,
 } from "../../../components/report-helpers";
 
-export const instant = false;
-
 const LEAVE_TEXT: Record<string, string> = {
   SICK: "ลาป่วย",
   PERSONAL: "ลากิจ",

@@ -4,6 +4,8 @@ import { findAcademicTermDateRange, findUserIdsByLatestEnrollment } from "@/repo
 import {
   checkoutAttendance,
   countAttendance,
+  countCheckOutMoods,
+  getStudentMoodStats as getStudentMoodStatsRecord,
   countMonthlyAttendanceDays as countMonthlyAttendanceDaysRecord,
   createAttendance,
   findActiveAcademicTerm,
@@ -15,6 +17,7 @@ import {
   findLatestOpenAttendanceWithMoney,
   hasEnrollmentInAcademicTerm,
   listAdminAttendance as listAdminAttendanceRecords,
+  listAdminAttendanceStatusRows,
   listMyAttendance as listMyAttendanceRecords,
   listUserAttendance as listUserAttendanceRecords,
 } from "@/repositories/attendance.repository";
@@ -78,7 +81,15 @@ export async function checkIn(
   const now = new Date();
   const workDate = bangkokWorkDate(now);
 
-  const leave = await findLeaveCoveringDate(userId, workDate);
+  const [leave, openShift, activeTerm] = await Promise.all([
+    findLeaveCoveringDate(userId, workDate),
+    findLatestOpenAttendance(
+      userId,
+      new Date(now.getTime() - MAX_OPEN_SHIFT_MS),
+    ),
+    findActiveAcademicTerm(),
+  ]);
+
   if (leave) {
     throw new ApiError(
       409,
@@ -87,10 +98,6 @@ export async function checkIn(
     );
   }
 
-  const openShift = await findLatestOpenAttendance(
-    userId,
-    new Date(now.getTime() - MAX_OPEN_SHIFT_MS),
-  );
   if (openShift) {
     throw new ApiError(
       409,
@@ -99,7 +106,6 @@ export async function checkIn(
     );
   }
 
-  const activeTerm = await findActiveAcademicTerm();
   const termDateError = activeTerm
     ? checkInTermDateError(workDate, activeTerm)
     : null;
@@ -192,6 +198,7 @@ export async function checkOut(
   userId: string,
   input: {
     image: File;
+    mood: "GOOD" | "NEUTRAL" | "NOT_GOOD";
     note?: string;
     cashAmount?: string;
     truemoneyAmount?: string;
@@ -271,6 +278,7 @@ export async function checkOut(
         checkOutPhotoUrl: image.url,
         checkOutImagePublicId: image.publicId,
         checkOutNote: input.note,
+        checkOutMood: input.mood,
         workMinutes: Math.floor(
           (now.getTime() - openShift.checkInAt.getTime()) / 60000,
         ),
@@ -420,6 +428,39 @@ export async function getAdminAttendanceStats(
   return { total, complete, working, missed };
 }
 
+export function getAdminCheckOutMoodStats(where: Prisma.AttendanceWhereInput) {
+  return countCheckOutMoods(where);
+}
+
+export function getAdminStudentMoodStats(userId: string, academicTermId: string) {
+  return getStudentMoodStatsRecord(userId, academicTermId);
+}
+
+export async function getAdminAttendanceDailyStatuses(
+  where: Prisma.AttendanceWhereInput,
+  todayISO: string,
+) {
+  const records = await listAdminAttendanceStatusRows(where);
+  const byDate = new Map<string, { hasComplete: boolean; hasOpen: boolean }>();
+  for (const record of records) {
+    const date = record.workDate.toISOString().slice(0, 10);
+    const day = byDate.get(date) ?? { hasComplete: false, hasOpen: false };
+    if (record.checkOutAt) day.hasComplete = true;
+    else day.hasOpen = true;
+    byDate.set(date, day);
+  }
+  return [...byDate.entries()].map(([date, day]) => ({
+    date,
+    status: day.hasOpen
+      ? "missed" as const
+      : day.hasComplete
+        ? "complete" as const
+        : date >= todayISO
+          ? "working" as const
+          : "missed" as const,
+  }));
+}
+
 export function countMonthlyAttendanceDays(
   range: { gte: Date; lt: Date },
   academicTermId?: string,
@@ -463,6 +504,7 @@ export async function listUserAttendance(
 
 export async function buildAdminAttendanceFilter(input: {
   date?: string;
+  dateRange?: { gte: Date; lt: Date };
   monthRange?: {
     gte: Date;
     lt: Date;
@@ -476,7 +518,7 @@ export async function buildAdminAttendanceFilter(input: {
   query?: string;
 }): Promise<Prisma.AttendanceWhereInput> {
   const conditions: Prisma.AttendanceWhereInput[] = [];
-  let dateRange: { gte: Date; lt: Date } | null | undefined = input.monthRange;
+  let dateRange: { gte: Date; lt: Date } | null | undefined = input.dateRange ?? input.monthRange;
 
   if (input.date) {
     const dayStart = new Date(`${input.date}T00:00:00.000Z`);

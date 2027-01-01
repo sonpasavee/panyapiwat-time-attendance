@@ -1,6 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useFeedback } from "./feedback";
+import { LoadingSpinner } from "./loading-spinner";
 import { useMemo, useState } from "react";
 
 import "./change-password.css";
@@ -111,6 +113,7 @@ function PasswordField({
 
 export default function ChangePasswordScreen({ role }: { role: Role }) {
   const router = useRouter();
+  const feedback = useFeedback();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -156,12 +159,14 @@ export default function ChangePasswordScreen({ role }: { role: Role }) {
 
       if (!response.ok) {
         setErrorCode(body?.error?.code ?? "");
-        throw new Error(body?.error?.message ?? "เปลี่ยนรหัสผ่านไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+        throw new Error("เปลี่ยนรหัสผ่านไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง");
       }
 
+      feedback.success("เปลี่ยนรหัสผ่านแล้ว");
       setResult(body as ChangePasswordResult);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง");
+    } catch {
+      setError("เปลี่ยนรหัสผ่านไม่สำเร็จ กรุณาตรวจสอบข้อมูลและเครือข่ายแล้วลองอีกครั้ง");
+      feedback.error("เปลี่ยนรหัสผ่านไม่สำเร็จ", "กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง");
     } finally {
       setSaving(false);
     }
@@ -313,7 +318,7 @@ export default function ChangePasswordScreen({ role }: { role: Role }) {
             </fieldset>
 
             <button className="btn btn-primary password-submit" type="submit" disabled={saving}>
-              {saving ? "กำลังเปลี่ยนรหัสผ่าน…" : "เปลี่ยนรหัสผ่าน"}
+              {saving ? <><LoadingSpinner size={18} hideText label="กำลังเปลี่ยนรหัสผ่าน" />กำลังเปลี่ยนรหัสผ่าน…</> : "เปลี่ยนรหัสผ่าน"}
             </button>
           </form>
         </section>

@@ -9,7 +9,16 @@ import {
 import { promisify } from "node:util";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
-import argon2 from "argon2";
+import {
+  argon2id,
+  argon2Verify,
+  setWASMModules,
+} from "argon2-wasm-edge";
+// Cloudflare Workers requires the WASM modules to be statically bundled.
+// @ts-expect-error The Worker bundler provides the .wasm module type.
+import argon2WASM from "argon2-wasm-edge/wasm/argon2.wasm?module";
+// @ts-expect-error The Worker bundler provides the .wasm module type.
+import blake2bWASM from "argon2-wasm-edge/wasm/blake2b.wasm?module";
 
 import { ApiError } from "@/lib/api";
 import {
@@ -24,6 +33,8 @@ import {
 
 const scrypt = promisify(scryptCallback);
 
+setWASMModules({ argon2WASM, blake2bWASM });
+
 const COOKIE = "attendance_session";
 const MAX_AGE = 60 * 60 * 8;
 
@@ -36,11 +47,14 @@ function tokenHash(token: string) {
 }
 
 export async function hashPassword(password: string) {
-  return argon2.hash(password, {
-    type: argon2.argon2id,
-    memoryCost: 19456,
-    timeCost: 2,
+  return argon2id({
+    password,
+    salt: randomBytes(16),
+    memorySize: 19456,
+    iterations: 2,
     parallelism: 1,
+    hashLength: 32,
+    outputType: "encoded",
   });
 }
 
@@ -49,9 +63,17 @@ export async function verifyPassword(
   stored: string,
 ) {
   if (stored.startsWith("$argon2id$")) {
-    return argon2
-      .verify(stored, password)
-      .catch(() => false);
+    try {
+      return await argon2Verify({ password, hash: stored });
+    } catch (error) {
+      // Do not log the password or the stored hash. The message is enough to
+      // distinguish a WASM/runtime failure from an ordinary wrong password.
+      console.error(
+        "Argon2id password verification failed",
+        error instanceof Error ? error.message : "unknown error",
+      );
+      return false;
+    }
   }
 
   const [algorithm, saltText, hashText] = stored.split("$");
@@ -174,7 +196,25 @@ export async function currentUser() {
     return null;
   }
 
-  const session = await findSession(tokenHash(token));
+  let session;
+  try {
+    session = await findSession(tokenHash(token));
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? String((error as { code?: unknown }).code ?? "")
+        : "";
+
+    // Keep the token and connection string out of logs while preserving the
+    // Prisma/Postgres reason needed to diagnose a Worker-only DB failure.
+    console.error("Session lookup failed", {
+      name: error instanceof Error ? error.name : "UnknownError",
+      code,
+      message: detail.slice(0, 500),
+    });
+    throw error;
+  }
 
   if (
     !session ||

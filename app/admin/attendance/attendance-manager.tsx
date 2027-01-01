@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 
 import { formatSpent } from "@/lib/format";
+import { getCheckOutMoodOption } from "@/lib/check-out-mood";
 import {
   amountToCents,
   centsToAmount,
@@ -12,6 +13,10 @@ import {
 } from "@/services/money-tracker.logic";
 
 import ExportCsvButton from "../../components/export-csv-button";
+import AdminFilterBar from "../../components/admin-filter-bar";
+import { LoadingSpinner } from "../../components/loading-spinner";
+import Modal from "../../components/modal";
+import AttendancePeriodPicker from "./attendance-period-picker";
 
 export type AttendanceRow = {
   id: string;
@@ -31,6 +36,7 @@ export type AttendanceRow = {
 };
 
 type StatusFilter = "" | "complete" | "working" | "missed";
+type DailyStatus = { date: string; status: "complete" | "working" | "missed" };
 
 type DetailMoney = { moneyType: "CASH" | "TRUEMONEY"; direction: "IN" | "OUT"; amount: string };
 
@@ -39,6 +45,7 @@ type DetailAttendance = {
   workDate: string;
   checkInAt: string;
   checkOutAt: string | null;
+  checkOutMood: "GOOD" | "NEUTRAL" | "NOT_GOOD" | null;
   workMinutes: number | null;
   checkInPhotoUrl: string | null;
   checkOutPhotoUrl: string | null;
@@ -156,6 +163,9 @@ export default function AttendanceManager({
   monthLabel,
   canGoPrevious,
   canGoNext,
+  termStartISO,
+  termEndISO,
+  dailyStatuses,
   linkBase,
   filters,
   shopCodes,
@@ -164,8 +174,6 @@ export default function AttendanceManager({
   academicTermId,
   stats,
   status,
-  csvRows,
-  csvFilename,
   pager,
 }: {
   rows: AttendanceRow[];
@@ -176,21 +184,22 @@ export default function AttendanceManager({
   canGoPrevious: boolean;
   canGoNext: boolean;
   linkBase: Record<string, string>;
-  filters: { q: string; shopCode: string; gradeLevel: string; section: string; date: string; sort: "asc" | "desc" };
+  filters: { q: string; shopCode: string; gradeLevel: string; section: string; date: string; startDate: string; endDate: string; sort: "asc" | "desc"; pageSize: string };
+  termStartISO: string;
+  termEndISO: string;
+  dailyStatuses: DailyStatus[];
   shopCodes: string[];
   classGroupOptions: Array<{ yearLevel: number; section: string }>;
   termOptions: Array<{ id: string; academicYear: number; semester: number }>;
   academicTermId: string;
   stats: { total: number; complete: number; working: number; missed: number };
   status: StatusFilter;
-  csvRows: string[][];
-  csvFilename: string;
   pager: ReactNode;
 }) {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [detail, setDetail] = useState<DetailAttendance | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
-
+  const [detailRetry, setDetailRetry] = useState(0);
   function openDetail(id: string) {
     setDetail(null);
     setDetailError(null);
@@ -213,45 +222,24 @@ export default function AttendanceManager({
     return [...map.entries()];
   }, [rows]);
 
-  const prev = useMemo(() => {
-    const d = new Date(Date.UTC(year, month - 2, 1));
-    return { month: d.getUTCMonth() + 1, year: d.getUTCFullYear() };
-  }, [year, month]);
-  const next = useMemo(() => {
-    const d = new Date(Date.UTC(year, month, 1));
-    return { month: d.getUTCMonth() + 1, year: d.getUTCFullYear() };
-  }, [year, month]);
-
-  useEffect(() => {
-    if (!detailId) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDetailId(null);
-    };
-    document.addEventListener("keydown", onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [detailId]);
-
   useEffect(() => {
     if (!detailId) return;
     let cancelled = false;
+    setDetail(null);
+    setDetailError(null);
     fetch(`/api/admin/attendance/${detailId}?academicTermId=${encodeURIComponent(academicTermId)}`)
       .then(async (res) => {
         const body = await res.json();
-        if (!res.ok) throw new Error(body?.error?.message ?? "โหลดรายละเอียดไม่สำเร็จ");
+        if (!res.ok) throw new Error("โหลดรายละเอียดไม่สำเร็จ");
         if (!cancelled) setDetail(body.attendance as DetailAttendance);
       })
-      .catch((err: unknown) => {
-        if (!cancelled) setDetailError(err instanceof Error ? err.message : "โหลดรายละเอียดไม่สำเร็จ");
+      .catch(() => {
+        if (!cancelled) setDetailError("โหลดรายละเอียดไม่สำเร็จ กรุณาลองอีกครั้ง");
       });
     return () => {
       cancelled = true;
     };
-  }, [detailId, academicTermId]);
+  }, [detailId, academicTermId, detailRetry]);
 
   const detailMoney = detail ? summarizeDailyMoney(detail.money) : null;
   const detailStatus: RowStatus | null = detail
@@ -259,6 +247,7 @@ export default function AttendanceManager({
       ? "complete"
       : "working"
     : null;
+  const moodDisplay = getCheckOutMoodOption(detail?.checkOutMood);
 
   const statCards: Array<{
     key: StatusFilter;
@@ -313,24 +302,22 @@ export default function AttendanceManager({
       <div className="att-head">
         <div>
           <h1>การลงเวลา</h1>
-          <p>รายการลงเวลาเข้า–ออกงานของนักศึกษา · แตะแถวเพื่อดูรูปและรายละเอียด</p>
+          <p>รายการลงเวลาเข้า–ออกงานของนักศึกษา · กดชื่อนักศึกษาเพื่อดูรูปและรายละเอียด</p>
         </div>
         <div className="att-head-actions">
-          <nav aria-label="เปลี่ยนเดือน" className="att-monthnav">
-            {canGoPrevious ? <Link
-              href={withParams(linkBase, { month: String(prev.month), year: String(prev.year) })}
-              aria-label="เดือนก่อนหน้า"
-            >
-              ‹
-            </Link> : <span aria-disabled="true" style={{ opacity: 0.4, cursor: "not-allowed", minWidth: 44, width: 44, height: 44, borderRadius: "50%", background: "#eaf1ff", color: "#1750b8", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>‹</span>}
-            <span>{monthLabel}</span>
-            {canGoNext ? <Link
-              href={withParams(linkBase, { month: String(next.month), year: String(next.year) })}
-              aria-label="เดือนถัดไป"
-            >
-              ›
-            </Link> : <span aria-disabled="true" style={{ opacity: 0.4, cursor: "not-allowed", minWidth: 44, width: 44, height: 44, borderRadius: "50%", background: "#eaf1ff", color: "#1750b8", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>›</span>}
-          </nav>
+          <AttendancePeriodPicker
+            month={month}
+            year={year}
+            monthLabel={monthLabel}
+            canGoPrevious={canGoPrevious}
+            canGoNext={canGoNext}
+            linkBase={linkBase}
+            termStartISO={termStartISO}
+            termEndISO={termEndISO}
+            dailyStatuses={dailyStatuses}
+            startDate={filters.startDate}
+            endDate={filters.endDate}
+          />
           <ExportCsvButton
             exportKind="attendance"
             termOptions={termOptions}
@@ -339,10 +326,7 @@ export default function AttendanceManager({
             year={year}
             title="ส่งออกการลงเวลา"
             filenamePrefix="การลงเวลา"
-            filters={{ q: filters.q, shopCode: filters.shopCode, gradeLevel: filters.gradeLevel, section: filters.section, date: filters.date, status }}
-            filename={csvFilename}
-            headers={["ชื่อ", "รหัส", "ร้าน", "วันที่", "เช็กอิน", "เช็กเอาท์", "ชั่วโมงทำงาน", "สถานะ"]}
-            rows={csvRows}
+            filters={{ q: filters.q, shopCode: filters.shopCode, gradeLevel: filters.gradeLevel, section: filters.section, date: filters.date, startDate: filters.startDate, endDate: filters.endDate, status }}
           />
         </div>
       </div>
@@ -367,88 +351,30 @@ export default function AttendanceManager({
         ))}
       </div>
 
-      <form className="card att-filter" role="search" method="get" action="/admin/attendance">
-        <input type="hidden" name="month" value={month} />
-        <input type="hidden" name="year" value={year} />
-        <select name="academicTermId" className="input att-filter-select att-term" defaultValue={academicTermId} aria-label="ภาคเรียน" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
-          {termOptions.map((term) => <option key={term.id} value={term.id}>ภาค {term.semester}/{term.academicYear}</option>)}
-        </select>
-        {status && <input type="hidden" name="status" value={status} />}
-        <div className="att-search">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="11" cy="11" r="6.5" stroke="currentColor" strokeWidth="2" />
-            <path d="m16 16 4.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-          <label htmlFor="att-q" className="sr-only">ค้นหาชื่อ / รหัสนักศึกษา</label>
-          <input
-            id="att-q"
-            name="q"
-            type="search"
-            className="input"
-            placeholder="ค้นหาชื่อ / รหัสนักศึกษา…"
-            defaultValue={filters.q}
-            maxLength={100}
-          />
-        </div>
-        <div className="att-shop">
-          <label htmlFor="att-shop" className="sr-only">รหัสร้าน</label>
-          <select
-            id="att-shop"
-            name="shopCode"
-            className="input"
-            defaultValue={filters.shopCode}
-            onChange={(e) => e.currentTarget.form?.requestSubmit()}
-          >
-            <option value="">รหัสร้าน (ทั้งหมด)</option>
-            {shopCodes.map((shopCode) => (
-              <option key={shopCode} value={shopCode}>{shopCode}</option>
-            ))}
-          </select>
-        </div>
-        <select name="gradeLevel" className="input att-filter-select" defaultValue={filters.gradeLevel} aria-label="ชั้นปี" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
-          <option value="">ทุกชั้นปี</option>
-          {[...new Set(classGroupOptions.map((group) => group.yearLevel))].sort((a, b) => a - b).map((yearLevel) => <option key={yearLevel} value={yearLevel}>ปี {yearLevel}</option>)}
-        </select>
-        <select name="section" className="input att-filter-select" defaultValue={filters.section} aria-label="ห้อง" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
-          <option value="">ทุกห้อง</option>
-          {[...new Set(classGroupOptions.map((group) => group.section))].sort().map((section) => <option key={section} value={section}>ห้อง {section}</option>)}
-        </select>
-        <div className="att-field">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="2" />
-            <path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" strokeWidth="2" />
-          </svg>
-          <label htmlFor="att-date" className="sr-only">วันที่ (เจาะจง)</label>
-          <input
-            id="att-date"
-            name="date"
-            type="date"
-            className="input"
-            defaultValue={filters.date}
-          />
-        </div>
-        <div className="att-sort">
-          <label htmlFor="att-sort" className="sr-only">เรียงลำดับ</label>
-          <select
-            id="att-sort"
-            name="sort"
-            className="input"
-            defaultValue={filters.sort}
-            onChange={(e) => {
-              const form = e.currentTarget.form;
-              if (form) form.requestSubmit();
-            }}
-          >
-            <option value="desc">ใหม่ → เก่า</option>
-            <option value="asc">เก่า → ใหม่</option>
-          </select>
-        </div>
-        <button type="submit" className="btn btn-primary att-submit">
-          ค้นหา
-        </button>
-      </form>
+      <div className="card p-4 sm:p-5">
+        <AdminFilterBar
+          action="/admin/attendance"
+          prefix="att"
+          termName="academicTermId"
+          termId={academicTermId}
+          terms={termOptions}
+          shopCodes={shopCodes}
+          gradeLevels={[...new Set(classGroupOptions.map((group) => group.yearLevel))].sort((a, b) => a - b)}
+          sections={[...new Set(classGroupOptions.map((group) => group.section))].sort()}
+          pageSize={Number(filters.pageSize)}
+          query={filters.q}
+          shopCode={filters.shopCode}
+          gradeLevel={filters.gradeLevel}
+          section={filters.section}
+          hiddenFields={{ month: String(month), year: String(year), ...(status ? { status } : {}), ...(filters.startDate && filters.endDate ? { startDate: filters.startDate, endDate: filters.endDate } : {}), ...(filters.date ? { date: filters.date } : {}), ...(filters.sort ? { sort: filters.sort } : {}) }}
+        />
+      </div>
 
       <div className="card att-table-card">
+        <div className="att-table-hint" role="note">
+          <span aria-hidden="true">ⓘ</span>
+          <span>กดที่ชื่อนักศึกษา เพื่อดูรายละเอียดการลงเวลา รูปถ่าย อารมณ์หลังทำงาน และเงินส่วนตัว</span>
+        </div>
         {groups.length === 0 ? (
           <p className="muted px-6 py-6 text-sm">ไม่พบข้อมูลตามเงื่อนไข</p>
         ) : (
@@ -459,7 +385,15 @@ export default function AttendanceManager({
                 <tr>
                   <th scope="col">นักศึกษา</th>
                   <th scope="col">ร้าน</th>
-                  <th scope="col">เช็กอิน</th>
+                  <th scope="col">
+                    <Link
+                      className="att-checkin-sort"
+                      href={withParams(linkBase, { sort: filters.sort === "desc" ? "asc" : "desc" })}
+                      aria-label={`เรียงเช็กอิน${filters.sort === "desc" ? "เก่าไปใหม่" : "ใหม่ไปเก่า"}`}
+                    >
+                      เช็กอิน {filters.sort === "desc" ? "↓" : "↑"}
+                    </Link>
+                  </th>
                   <th scope="col">เช็กเอาท์</th>
                   <th scope="col">ชั่วโมงทำงาน</th>
                   <th scope="col">สถานะ</th>
@@ -469,20 +403,40 @@ export default function AttendanceManager({
                 <tbody key={dateISO}>
                   <tr className="att-group">
                     <td colSpan={6}>
-                      {dateISO === todayISO ? "วันนี้ · " : ""}
-                      {fmtWeekday(dateISO)} {fmtFullDate(dateISO)} · {list.length} รายการ
+                      <span className="att-group-content">
+                        <span>
+                          {dateISO === todayISO ? "วันนี้ · " : ""}
+                          {fmtWeekday(dateISO)} {fmtFullDate(dateISO)} · {list.length} รายการ
+                        </span>
+                        {groups[0]?.[0] === dateISO ? <span className="att-date-sort">เช็กอินล่าสุดอยู่บนสุด</span> : null}
+                      </span>
                     </td>
                   </tr>
                   {list.map((r) => {
                     const st = rowStatus(r, todayISO);
                     const hours = fmtHours(r.workMinutes);
                     return (
-                      <tr key={r.id}>
+                      <tr
+                        key={r.id}
+                        className="att-data-row"
+                        tabIndex={0}
+                        onClick={() => openDetail(r.id)}
+                        onKeyDown={(event) => {
+                          if (event.target !== event.currentTarget) return;
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            openDetail(r.id);
+                          }
+                        }}
+                      >
                         <td>
                           <span className="att-user">
                             <button
                               type="button"
-                              onClick={() => openDetail(r.id)}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                openDetail(r.id);
+                              }}
                               aria-label={`ดูรายละเอียดของ ${r.user.firstName} ${r.user.lastName}`}
                             >
                               <span className="att-avatar" data-tone={toneOf(r.user.id)} aria-hidden="true">
@@ -493,6 +447,7 @@ export default function AttendanceManager({
                                   {r.user.firstName} {r.user.lastName}
                                 </span>
                                 <span className="att-userid">{r.user.studentId ?? "–"}</span>
+                                <span className="att-user-detail-link">ดูรายละเอียด ›</span>
                               </span>
                             </button>
                           </span>
@@ -529,6 +484,7 @@ export default function AttendanceManager({
                                   target="_blank"
                                   rel="noreferrer"
                                   aria-label={`ดูรูปเช็กเอาท์ของ ${r.user.firstName}`}
+                                  onClick={(e) => e.stopPropagation()}
                                 >
                                   <CameraIcon />
                                 </a>
@@ -558,52 +514,18 @@ export default function AttendanceManager({
         {pager}
       </div>
 
-      {detailId && (
-        <div
-          className="att-overlay"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) closeDetail();
-          }}
-        >
-          <div
-            className="att-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="att-modal-title"
-          >
+      <Modal open={!!detailId} title="รายละเอียดการลงเวลา" onClose={closeDetail} className="att-modal" footer={
+        <button type="button" className="btn btn-outline" onClick={closeDetail}>ปิด</button>
+      }>
             <div className="att-modal-body">
-              <div className="att-modal-head">
-                <h2 id="att-modal-title" className="att-modal-title">
-                  รายละเอียดการลงเวลา
-                </h2>
-                <button
-                  type="button"
-                  aria-label="ปิด"
-                  onClick={() => closeDetail()}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    width: 44,
-                    height: 44,
-                    border: 0,
-                    borderRadius: 12,
-                    background: "transparent",
-                    color: "#5b6b82",
-                    fontSize: 20,
-                    cursor: "pointer",
-                  }}
-                >
-                  ×
-                </button>
-              </div>
 
               {detailError ? (
-                <p role="alert" style={{ margin: "16px 0 0", padding: "10px 14px", borderRadius: 12, background: "#fef2f2", color: "#991b1b", fontSize: 13 }}>
-                  {detailError}
-                </p>
+                <div role="alert" style={{ margin: "16px 0 0", padding: "10px 14px", borderRadius: 12, background: "#fef2f2", color: "#991b1b", fontSize: 13 }}>
+                  <p>{detailError}</p>
+                  <button type="button" className="btn btn-outline" onClick={() => setDetailRetry(value => value + 1)}>ลองอีกครั้ง</button>
+                </div>
               ) : !detail || !detailMoney || !detailStatus ? (
-                <p className="muted py-6 text-center text-sm">กำลังโหลด…</p>
+                <div className="flex justify-center py-6"><LoadingSpinner size={44} /></div>
               ) : (
                 <>
                   <div className="att-modal-user">
@@ -672,19 +594,17 @@ export default function AttendanceManager({
                     <strong>{fmtHours(detail.workMinutes) ?? (detailStatus === "working" ? "กำลังนับเวลา…" : "–")}</strong>
                   </div>
 
+                  <div className="att-workbox">
+                    <span>อารมณ์หลังทำงาน</span>
+                    <strong>{moodDisplay ? <>{moodDisplay.label} <span aria-hidden="true">{moodDisplay.emoji}</span></> : "ไม่มีข้อมูลอารมณ์"}</strong>
+                  </div>
+
                   <h3 className="m-0 mt-4 text-[15px] font-semibold">เงินส่วนตัววันนี้</h3>
                   <MoneyBoxes money={detailMoney} />
                 </>
               )}
             </div>
-            <div className="att-modal-foot">
-              <button type="button" className="btn btn-outline" onClick={() => closeDetail()}>
-                ปิด
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      </Modal>
     </div>
   );
 }

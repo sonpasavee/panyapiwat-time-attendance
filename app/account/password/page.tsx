@@ -7,8 +7,6 @@ import DashboardShell, {
 } from "@/app/components/dashboard-shell";
 import { currentUser } from "@/lib/auth";
 
-export const instant = false;
-
 export default async function ChangePasswordPage() {
   const session = await currentUser();
   if (!session) redirect("/login");

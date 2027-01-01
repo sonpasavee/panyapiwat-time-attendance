@@ -15,7 +15,7 @@ import "./reports.css";
 
 import TermExportModal from "../../components/term-export-modal";
 import Pager from "../../components/pager";
-import AutoSubmitFilterForm from "../../components/auto-submit-filter-form";
+import AdminFilterBar from "../../components/admin-filter-bar";
 import {
   addDaysISO,
   AlertIcon,
@@ -35,8 +35,6 @@ import {
   StatusBadge,
   todayISO,
 } from "../../components/report-helpers";
-
-export const instant = false;
 
 type SearchParams = {
   view?: string | string[];
@@ -136,8 +134,18 @@ export default async function AdminReportsPage({
   const filter = { academicTermId: termId, ...(q ? { q } : {}), ...(shopCode ? { shopCode } : {}), ...(gradeLevel ? { gradeLevel } : {}), ...(section ? { section } : {}) };
 
   const [daily, monthly, shops, classGroupOptions] = await Promise.all([
-    getDailyReport(date, filter),
-    getMonthlyReportOverview(month, year, filter),
+    view === "daily"
+      ? getDailyReport(date, filter)
+      : Promise.resolve({
+          rows: [],
+          totals: { checkedIn: 0, total: 0, complete: 0, notCheckedOut: 0, totalMinutes: 0, averageMinutes: 0 },
+        }),
+    view === "monthly"
+      ? getMonthlyReportOverview(month, year, filter)
+      : Promise.resolve({
+          rows: [],
+          totals: { total: 0, totalMinutes: 0, completeDays: 0, averageMinutes: 0 },
+        }),
     listActiveShopCodes(termId),
     listClassGroupFilters(termId),
   ]);
@@ -314,82 +322,23 @@ export default async function AdminReportsPage({
       )}
 
       <div className="card p-4 sm:p-5">
-        <AutoSubmitFilterForm
-          method="get"
-          className="report-filter"
-          role="search"
-          aria-label="ค้นหารายงาน"
-        >
-          <input type="hidden" name="view" value={view} />
-          {view === "daily" ? (
-            <input type="hidden" name="date" value={date} />
-          ) : (
-            <>
-              <input type="hidden" name="month" value={month} />
-              <input type="hidden" name="year" value={year} />
-            </>
-          )}
-          <div className="report-search relative min-w-0">
-            <span aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#8696ae]">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-            </span>
-            <label htmlFor="rep-q" className="sr-only">ค้นหาชื่อ / รหัสนักศึกษา</label>
-            <input
-              id="rep-q"
-              name="q"
-              type="search"
-              defaultValue={q}
-              placeholder="ค้นหาชื่อ / รหัสนักศึกษา…"
-              maxLength={100}
-              className="input !min-h-[48px] !pl-11"
-            />
-          </div>
-          <label htmlFor="rep-term" className="sr-only">เลือกภาคเรียน</label>
-          <select
-            id="rep-term"
-            name="termId"
-            defaultValue={termId}
-            className="input !min-h-[48px] w-full"
-          >
-            {terms.map((term) => (
-              <option key={term.id} value={term.id}>ภาค {term.semester}/{term.academicYear}</option>
-            ))}
-          </select>
-          <label htmlFor="rep-shop" className="sr-only">ตัวกรองสาขาฝึกงาน</label>
-          <select
-            id="rep-shop"
-            name="shopCode"
-            defaultValue={shopCode}
-            className="input !min-h-[48px] w-full"
-          >
-            <option value="">รหัสร้าน (ทั้งหมด)</option>
-            {shopOptions.map((code) => (
-              <option key={code} value={code}>{code}</option>
-            ))}
-          </select>
-          <label htmlFor="rep-grade" className="sr-only">ชั้นปี</label>
-          <select id="rep-grade" name="gradeLevel" defaultValue={gradeLevel ?? ""} className="input !min-h-[48px] w-full">
-            <option value="">ทุกชั้นปี</option>
-            {[...new Set(classGroupOptions.map((group) => group.yearLevel))].sort((a, b) => a - b).map((year) => <option key={year} value={year}>ปี {year}</option>)}
-          </select>
-          <label htmlFor="rep-section" className="sr-only">ห้อง</label>
-          <select id="rep-section" name="section" defaultValue={section} className="input !min-h-[48px] w-full">
-            <option value="">ทุกห้อง</option>
-            {[...new Set(classGroupOptions.filter((group) => !gradeLevel || group.yearLevel === gradeLevel).map((group) => group.section))].sort().map((room) => <option key={room} value={room}>ห้อง {room}</option>)}
-          </select>
-          <label htmlFor="rep-page-size" className="sr-only">จำนวนรายการต่อหน้า</label>
-          <select
-            id="rep-page-size"
-            name="pageSize"
-            defaultValue={String(pageSize)}
-            className="input !min-h-[48px] w-full"
-          >
-            {REPORT_PAGE_SIZES.map((size) => (
-              <option key={size} value={size}>{size} / หน้า</option>
-            ))}
-          </select>
-          <button type="submit" className="btn btn-primary w-full sm:w-28">ค้นหา</button>
-        </AutoSubmitFilterForm>
+        <AdminFilterBar
+          action="/admin/reports"
+          prefix="rep"
+          termName="termId"
+          termId={termId}
+          terms={terms}
+          shopCodes={shopOptions}
+          gradeLevels={[...new Set(classGroupOptions.map((group) => group.yearLevel))].sort((a, b) => a - b)}
+          sections={[...new Set(classGroupOptions.filter((group) => !gradeLevel || group.yearLevel === gradeLevel).map((group) => group.section))].sort()}
+          pageSize={pageSize}
+          pageSizes={[...REPORT_PAGE_SIZES]}
+          query={q}
+          shopCode={shopCode}
+          gradeLevel={gradeLevel ? String(gradeLevel) : ""}
+          section={section}
+          hiddenFields={view === "daily" ? { view, date } : { view, month: String(month), year: String(year) }}
+        />
       </div>
 
       {view === "daily" ? (

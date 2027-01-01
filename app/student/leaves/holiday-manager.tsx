@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useFeedback } from "../../components/feedback";
+import { LoadingSpinner } from "../../components/loading-spinner";
 
 import {
   addDaysISO,
@@ -19,13 +21,6 @@ export type HolidayItem = {
   start: string;
   end: string;
 };
-
-function readError(response: Response, fallback: string) {
-  return response
-    .json()
-    .then((body) => body?.error?.message ?? fallback)
-    .catch(() => fallback);
-}
 
 function ChevronLeft() {
   return (
@@ -115,6 +110,7 @@ export default function HolidayManager({
   nextLabel: string | null;
 }) {
   const router = useRouter();
+  const feedback = useFeedback();
   const [picking, setPicking] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [viewY, setViewY] = useState(Number(todayISO.slice(0, 4)));
@@ -204,7 +200,7 @@ export default function HolidayManager({
           leave?: { id?: string };
         } | null;
         if (!response.ok) {
-          throw new Error(body?.error?.message ?? "บันทึกวันหยุดไม่สำเร็จ");
+          throw new Error("บันทึกวันหยุดไม่สำเร็จ");
         }
         if (body?.leave?.id) createdIds.push(body.leave.id);
       }
@@ -214,17 +210,19 @@ export default function HolidayManager({
       setSuccess(
         `วันหยุด ${selected.length} วัน (${labels}) · ไม่ต้องรออนุมัติ`,
       );
+      feedback.success(`บันทึกวันหยุด ${selected.length} วันแล้ว`);
       setSelected([]);
       setPicking(false);
       router.refresh();
-    } catch (err) {
+    } catch {
       // ถ้าบันทึกได้บางกลุ่มแล้วเกิด error ให้ลบกลุ่มที่สำเร็จเพื่อไม่ให้กดซ้ำแล้วข้อมูลซ้ำ
       await Promise.allSettled(
         createdIds.map((id) =>
           fetch(`/api/leaves/me/${id}`, { method: "DELETE" }),
         ),
       );
-      setError(err instanceof Error ? err.message : "บันทึกวันหยุดไม่สำเร็จ");
+      setError("บันทึกวันหยุดไม่สำเร็จ กรุณาลองอีกครั้ง");
+      feedback.error("บันทึกวันหยุดไม่สำเร็จ", "กรุณาตรวจสอบเครือข่ายแล้วลองอีกครั้ง");
     } finally {
       setSaving(false);
     }
@@ -238,12 +236,14 @@ export default function HolidayManager({
         method: "DELETE",
       });
       if (!response.ok)
-        throw new Error(await readError(response, "ยกเลิกวันหยุดไม่สำเร็จ"));
+        throw new Error("ยกเลิกวันหยุดไม่สำเร็จ");
+      feedback.success("ยกเลิกวันหยุดแล้ว");
       setCancellingId(null);
       setSuccess(null);
       router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "ยกเลิกวันหยุดไม่สำเร็จ");
+    } catch {
+      setError("ยกเลิกวันหยุดไม่สำเร็จ กรุณาลองอีกครั้ง");
+      feedback.error("ยกเลิกวันหยุดไม่สำเร็จ", "กรุณาตรวจสอบเครือข่ายแล้วลองอีกครั้ง");
     } finally {
       setDeleting(false);
     }
@@ -400,7 +400,7 @@ export default function HolidayManager({
               onClick={saveHolidays}
             >
               {saving
-                ? "กำลังบันทึก…"
+                ? <><LoadingSpinner size={18} hideText label="กำลังบันทึกวันหยุด" />กำลังบันทึก…</>
                 : `บันทึกวันหยุด (${selected.length} วัน)`}
             </button>
 
@@ -559,7 +559,7 @@ export default function HolidayManager({
                       disabled={deleting}
                       onClick={() => cancelHoliday(h.id)}
                     >
-                      {deleting ? "กำลังยกเลิก…" : "ยืนยันยกเลิก"}
+                      {deleting ? <><LoadingSpinner size={18} hideText label="กำลังยกเลิกวันหยุด" />กำลังยกเลิก…</> : "ยืนยันยกเลิก"}
                     </button>
                   </span>
                 ) : (

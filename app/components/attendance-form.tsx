@@ -2,6 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
+import { CHECK_OUT_MOOD_OPTIONS } from "@/lib/check-out-mood";
+import { useFeedback } from "./feedback";
+import { LoadingSpinner } from "./loading-spinner";
+import Modal from "./modal";
 
 type AttendanceFormProps = {
   action: "check-in" | "check-out";
@@ -50,12 +54,16 @@ export default function AttendanceForm({
   compact = false,
 }: AttendanceFormProps) {
   const router = useRouter();
+  const feedback = useFeedback();
   const [photoName, setPhotoName] = useState("");
   const [photoSize, setPhotoSize] = useState("");
   const [photoUrl, setPhotoUrl] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showMoodDialog, setShowMoodDialog] = useState(false);
+  const [selectedMood, setSelectedMood] = useState<"GOOD" | "NEUTRAL" | "NOT_GOOD" | "" >("");
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const isCheckIn = action === "check-in";
 
@@ -70,15 +78,12 @@ export default function AttendanceForm({
     );
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-
-    const formData = new FormData(event.currentTarget);
+  async function submitAttendance(formData: FormData) {
     const cash = String(formData.get("cashAmount") ?? "").trim();
     const truemoney = String(formData.get("truemoneyAmount") ?? "").trim();
     if (!cash && !truemoney) {
       setError("กรุณากรอกเงินสดหรือ TrueMoney อย่างน้อยหนึ่งช่อง");
+      setShowMoodDialog(false);
       return;
     }
 
@@ -89,23 +94,42 @@ export default function AttendanceForm({
         method: "POST",
         body: formData,
       });
-      const result = await response.json();
+      await response.json();
 
       if (!response.ok) {
-        setError(result.error?.message || "บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง");
+        feedback.error("บันทึกเวลาไม่สำเร็จ", "กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง");
         return;
       }
 
+      feedback.success(isCheckIn ? "บันทึกเวลาเข้าแล้ว" : "บันทึกเวลาออกแล้ว");
       router.refresh();
     } catch {
-      setError("ไม่สามารถเชื่อมต่อระบบได้ กรุณาลองอีกครั้ง");
+      feedback.error("บันทึกเวลาไม่สำเร็จ", "เชื่อมต่อระบบไม่ได้ กรุณาตรวจสอบเครือข่ายแล้วลองอีกครั้ง");
     } finally {
       setIsSubmitting(false);
     }
   }
 
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    if (isCheckIn) {
+      await submitAttendance(new FormData(event.currentTarget));
+      return;
+    }
+    setShowMoodDialog(true);
+  }
+
+  async function confirmCheckOut() {
+    if (!selectedMood || !formRef.current) return;
+    const formData = new FormData(formRef.current);
+    formData.set("mood", selectedMood);
+    setShowMoodDialog(false);
+    await submitAttendance(formData);
+  }
+
   return (
-    <form onSubmit={handleSubmit} className={compact ? "attendance-compact-form" : "mt-4 flex flex-col gap-4"}>
+    <form ref={formRef} onSubmit={handleSubmit} className={compact ? "attendance-compact-form" : "mt-4 flex flex-col gap-4"}>
       <div className={compact ? "grid grid-cols-2 gap-3" : "grid gap-5 sm:grid-cols-2"}>
         <div className={compact ? "col-span-2" : ""}>
           <div className={compact ? "attendance-compact-photo-heading" : ""}>
@@ -255,11 +279,32 @@ export default function AttendanceForm({
       >
         {!compact && <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
         {isSubmitting
-          ? "กำลังบันทึก…"
+          ? <><LoadingSpinner size={18} hideText label="กำลังบันทึกเวลา" />กำลังบันทึก…</>
           : isCheckIn
             ? "ยืนยันเช็กอิน"
             : "ยืนยันเช็กเอาท์"}
       </button>
+      <Modal open={showMoodDialog} title="วันนี้ทำงานรู้สึกอย่างไร" description="เลือกได้ 1 อย่าง · เจ้าหน้าที่ศูนย์การเรียนเป็นผู้เห็นคำตอบ" busy={isSubmitting} onClose={() => setShowMoodDialog(false)} className="checkout-mood-modal" footer={
+        <button type="button" className="checkout-mood-confirm" disabled={!selectedMood || isSubmitting} onClick={confirmCheckOut}>
+          {isSubmitting ? "กำลังบันทึก…" : "ยืนยันเช็กเอาท์"}
+        </button>
+      }>
+            <div className="checkout-mood-options" role="radiogroup" aria-label="อารมณ์หลังทำงาน">
+              {CHECK_OUT_MOOD_OPTIONS.map((mood) => (
+                <button
+                  key={mood.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedMood === mood.value}
+                  className={`checkout-mood-option mood-${mood.value.toLowerCase()}${selectedMood === mood.value ? " selected" : ""}`}
+                  onClick={() => setSelectedMood(mood.value)}
+                >
+                  <span className="checkout-mood-face" aria-hidden="true">{mood.emoji}</span>
+                  <strong>{mood.label}</strong>
+                </button>
+              ))}
+            </div>
+      </Modal>
     </form>
   );
 }

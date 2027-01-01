@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { LoadingSpinner } from "../components/loading-spinner";
 import { useState, useTransition } from "react";
 
 export default function ShopSelect({
@@ -71,7 +72,7 @@ export default function ShopSelect({
         </select>
       </>}
       <span className="ov-filter-loading" role="status" aria-live="polite" data-pending={isPending}>
-        {isPending && <><i aria-hidden="true" />กำลังโหลดข้อมูล...</>}
+        {isPending && <><LoadingSpinner size={14} hideText label="กำลังโหลดข้อมูล..." />กำลังโหลดข้อมูล...</>}
       </span>
     </div>
   );

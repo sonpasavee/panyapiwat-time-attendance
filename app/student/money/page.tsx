@@ -10,8 +10,6 @@ import { canShiftMonthWithinTerm, clampMonthToTerm, defaultAcademicTermId } from
 import { Card } from "../../components/ui";
 import AutoSubmitFilterForm from "../../components/auto-submit-filter-form";
 
-export const instant = false;
-
 type SearchParams = {
   month?: string | string[];
   year?: string | string[];

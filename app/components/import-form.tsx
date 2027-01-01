@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useFeedback } from "./feedback";
+import { LoadingSpinner } from "./loading-spinner";
 import { decodeCsvBytes, type CsvEncoding } from "@/lib/csv-encoding";
 import { inferClassAndTerm, parseClassGroup } from "@/lib/import-parse";
 import * as XLSX from "xlsx";
@@ -199,6 +201,7 @@ function validate(rows: ParsedRow[]): ParsedRow[] {
 }
 
 export default function ImportForm() {
+  const feedback = useFeedback();
   const [rows, setRows] = useState<ParsedRow[] | null>(null);
   const [fileName, setFileName] = useState("");
   const [fileEncoding, setFileEncoding] = useState<CsvEncoding | "XLSX" | null>(null);
@@ -329,26 +332,7 @@ export default function ImportForm() {
         }),
       });
       const result: unknown = await response.json();
-      if (!response.ok) {
-        const message =
-          typeof result === "object" &&
-          result !== null &&
-          "error" in result &&
-          typeof result.error === "object" &&
-          result.error !== null &&
-          "message" in result.error &&
-          typeof result.error.message === "string"
-            ? result.error.message
-            : "นำเข้ารายชื่อไม่สำเร็จ";
-        const details = typeof result === "object" && result !== null && "error" in result &&
-          typeof result.error === "object" && result.error !== null && "details" in result.error
-            ? result.error.details
-            : undefined;
-        const detailText = details && typeof details === "object"
-          ? Object.entries(details).map(([field, value]) => `${field}: ${Array.isArray(value) ? value.join(", ") : JSON.stringify(value)}`).join(" | ")
-          : "";
-        throw new Error(detailText ? `${message}: ${detailText}` : message);
-      }
+      if (!response.ok) throw new Error("นำเข้ารายชื่อไม่สำเร็จ");
       if (
         typeof result !== "object" ||
         result === null ||
@@ -358,8 +342,10 @@ export default function ImportForm() {
         throw new Error("รูปแบบผลลัพธ์จากเซิร์ฟเวอร์ไม่ถูกต้อง");
       }
       setImportedCount(result.importedCount);
-    } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "นำเข้ารายชื่อไม่สำเร็จ");
+      feedback.success(`นำเข้ารายชื่อ ${result.importedCount} คนแล้ว`);
+    } catch {
+      setSubmitError("นำเข้ารายชื่อไม่สำเร็จ กรุณาตรวจสอบไฟล์แล้วลองอีกครั้ง");
+      feedback.error("นำเข้ารายชื่อไม่สำเร็จ", "กรุณาตรวจสอบไฟล์และเครือข่ายแล้วลองอีกครั้ง");
     } finally {
       setSubmitting(false);
     }
@@ -468,7 +454,7 @@ export default function ImportForm() {
         className="btn btn-primary btn-submit w-full"
       >
         {submitting
-          ? "กำลังนำเข้า…"
+          ? <><LoadingSpinner size={18} hideText label="กำลังนำเข้ารายชื่อ" />กำลังนำเข้า…</>
           : importedCount !== null
             ? `นำเข้าสำเร็จ ${importedCount} คน`
             : `นำเข้ารายชื่อ${rows ? ` ${rows.length - errorCount} คน` : ""}`}

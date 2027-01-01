@@ -13,8 +13,6 @@ import Pager from "../../components/pager";
 import AutoSubmitFilterForm from "../../components/auto-submit-filter-form";
 import { Badge, Card } from "../../components/ui";
 
-export const instant = false;
-
 type SearchParams = {
   page?: string | string[];
   pageSize?: string | string[];
@@ -70,7 +68,7 @@ function MonthNavigator({
   return (
     <nav
       aria-label="เปลี่ยนเดือน"
-      className="card flex items-center gap-2 rounded-full py-1.5 pr-1.5 pl-1.5"
+      className="student-month-nav card flex items-center gap-2 rounded-full py-1.5 pr-1.5 pl-1.5"
     >
       {canGoPrevious ? <Link
         href={`${basePath}?month=${prev.month}&year=${prev.year}${termQuery}`}

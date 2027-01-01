@@ -34,6 +34,16 @@
 .attendance-compact-submit:enabled:hover{background:#1750b8!important}
 .student-checkin-complete{margin-top:18px;border-radius:12px;background:#f0fdf4;padding:16px;color:#166534;font-size:14px;text-align:center}
 .student-checkin-page{display:flex;max-width:1200px;flex-direction:column;gap:16px}
+.app-modal.checkout-mood-modal{width:min(704px,100%)}
+.checkout-mood-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.checkout-mood-option{display:flex;min-height:174px;flex-direction:column;align-items:center;justify-content:center;gap:9px;border:3px solid #e0e6f0;border-radius:22px;background:#fff;color:#101d3a;cursor:pointer}
+.checkout-mood-option .checkout-mood-face{font-size:54px;line-height:1}
+.checkout-mood-option strong{font-size:21px}
+.checkout-mood-option.mood-good{color:#287b32}.checkout-mood-option.mood-neutral{color:#a56500}.checkout-mood-option.mood-not_good{color:#bb4031}
+.checkout-mood-option.selected.mood-good{border-color:#2f8739;background:#e9f6eb}.checkout-mood-option.selected.mood-neutral{border-color:#b87707;background:#fff7e6}.checkout-mood-option.selected.mood-not_good{border-color:#c34635;background:#fff0ed}
+.checkout-mood-confirm{width:100%;min-height:48px;border:1px solid #0066d6;border-radius:6px;background:#0066d6;color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+.checkout-mood-confirm:disabled{background:#aab9d6;cursor:not-allowed}
+@media(max-width:767px){.checkout-mood-options{grid-template-columns:minmax(0,1fr);gap:8px}.checkout-mood-option{min-height:64px;flex-direction:row;border-width:1px;border-radius:6px;gap:12px}.checkout-mood-option .checkout-mood-face{font-size:32px}.checkout-mood-option strong{font-size:15px}}
 .student-checkin-header{display:flex;align-items:center;gap:16px;padding:2px 0}
 .student-checkin-header-icon{display:flex;width:56px;height:56px;flex:none;align-items:center;justify-content:center;border:1px solid #e3e9f2;border-radius:18px;background:#fff;color:#1d63d8}
 .student-checkin-header-icon svg{width:23px;height:23px}

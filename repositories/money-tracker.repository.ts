@@ -2,16 +2,49 @@ import { prisma } from "@/lib/db";
 import type { Prisma } from "@/app/generated/prisma/client";
 import { currentEnrollmentSelect, enrollmentSelectForTerm, withEnrollmentView } from "@/repositories/enrollment-view";
 
+export type MonthlyFinanceFilter = {
+  shopCode?: string;
+  gradeLevel?: number;
+  section?: string;
+  query?: string;
+};
+
 export function listMonthlyFinanceEntries(range: {
   gte: Date;
   lt: Date;
-}, academicTermId?: string) {
+}, academicTermId?: string, filter?: MonthlyFinanceFilter) {
+  const enrollmentFilter = academicTermId
+    ? {
+        academicTermId,
+        ...(filter?.shopCode ? { branch: { name: filter.shopCode } } : {}),
+        ...(filter?.gradeLevel || filter?.section
+          ? {
+              classGroup: {
+                ...(filter.gradeLevel ? { yearLevel: filter.gradeLevel } : {}),
+                ...(filter.section ? { section: filter.section } : {}),
+              },
+            }
+          : {}),
+      }
+    : undefined;
+
   return prisma.moneyEntry.findMany({
     where: {
       attendance: {
         ...(academicTermId ? { academicTermId } : {}),
         user: {
           role: "STUDENT",
+          ...(enrollmentFilter ? { enrollments: { some: enrollmentFilter } } : {}),
+          ...(filter?.query
+            ? {
+                OR: [
+                  { firstName: { contains: filter.query, mode: "insensitive" } },
+                  { lastName: { contains: filter.query, mode: "insensitive" } },
+                  { studentId: { contains: filter.query, mode: "insensitive" } },
+                  { employeeCode: { contains: filter.query, mode: "insensitive" } },
+                ],
+              }
+            : {}),
         },
         workDate: range,
       },

@@ -419,9 +419,15 @@
 .ov-head-actions>.btn{min-height:36px;padding:0 13px;border-radius:9px;font-size:11px}
 .ov-filter-loading{display:inline-flex;min-height:28px;align-items:center;gap:6px;border-radius:8px;background:#eaf1ff;padding:0 9px;color:#1750b8;font-size:10px;font-weight:600;white-space:nowrap}
 .ov-filter-loading:empty{display:none}
-.ov-filter-loading i{width:12px;height:12px;border:2px solid #aac5f6;border-top-color:#1d63d8;border-radius:50%;animation:ov-filter-spin .7s linear infinite}
-@keyframes ov-filter-spin{to{transform:rotate(360deg)}}
 .ov-stat-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.ov-mood-summary{padding:14px;border-radius:18px}
+.ov-mood-summary .ov-section-title{margin-bottom:10px}
+.ov-mood-summary .ov-section-title p{margin:3px 0 0;color:#7b8ba3;font-size:9px}
+.ov-mood-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.ov-mood-item{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;border-radius:12px;padding:9px 11px;background:#f6f8fb;color:#0f1f3a}
+.ov-mood-item>span{font-size:21px}.ov-mood-item strong{font-size:11px}.ov-mood-item b{font-size:16px;font-variant-numeric:tabular-nums}
+.ov-mood-item.good{background:#e9f6eb;color:#287b32}.ov-mood-item.neutral{background:#fff7e6;color:#a56500}.ov-mood-item.not-good{background:#fff0ed;color:#bb4031}
+.ov-mood-missing{grid-column:1/-1;margin:0;color:#71819a;font-size:9px}
 .ov-stat{display:flex;min-width:0;min-height:74px;flex-direction:column;justify-content:center;padding:11px 13px}
 .ov-stat>span{color:#5b6b82;font-size:10px;font-weight:600}
 .ov-stat>strong{margin-top:2px;color:#0f1f3a;font-size:23px;font-weight:750;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -477,6 +483,7 @@
 @media(max-width:900px){.ov-main-grid,.ov-bottom-grid{grid-template-columns:minmax(0,1.45fr) minmax(210px,1fr)}}
 @media(max-width:768px){.ov-head{align-items:center}.ov-head-actions{width:auto;flex-wrap:nowrap}.ov-head-actions #ov-term{width:88px;min-width:75px;flex:none}.ov-head-actions #ov-shop{width:70px;min-width:60px;flex:none}.ov-head-actions>.btn{width:auto;flex:none}.ov-main-grid,.ov-bottom-grid{grid-template-columns:minmax(0,1.45fr) minmax(200px,1fr)}}
 @media(max-width:560px){.ov-head{align-items:flex-start}.ov-head-actions{width:100%;flex-wrap:wrap}.ov-head-actions .ov-shopselect{flex:1 1 120px}.ov-head-actions>.btn{flex:1 1 100%}.ov-main-grid,.ov-bottom-grid{grid-template-columns:minmax(0,1fr)}.ov-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ov-stat:last-child{grid-column:span 2}}
+@media(max-width:560px){.ov-mood-grid{grid-template-columns:minmax(0,1fr)}.ov-mood-missing{grid-column:auto}}
 
 /* Attendance dashboard inspired by the supplied reference. */
 .ov-dashboard{gap:18px}
@@ -637,3 +644,314 @@
 @media(max-width:768px){.ov-dashboard{gap:20px}.ov-head{align-items:flex-start}.ov-head h1{font-size:24px}.ov-head-actions{width:100%;flex-wrap:wrap}.ov-head-actions .ov-filter-selects{flex:1 1 100%;flex-wrap:wrap}.ov-head-actions .ov-filter-selects .ov-shopselect{flex:1 1 140px}.ov-head-actions>.btn{width:auto}.ov-analytics,.ov-finance,.ov-table-card,.ov-latest{padding:18px}.ov-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ov-status-legend{gap:10px 14px}}
 @media(max-width:640px){.ov-stat-grid{grid-template-columns:minmax(0,1fr);gap:12px}.ov-stat{min-height:0;padding:16px}.ov-stat>.ov-stat-icon{width:48px;height:48px}}
 @media(max-width:480px){.ov-dashboard{gap:16px}.ov-head h1{font-size:24px}.ov-head .ov-term-context{font-size:13px}.ov-head-actions>.btn{flex:1 1 100%;width:100%}.ov-stat{gap:12px;padding:16px}.ov-stat>.ov-stat-icon{width:44px;height:44px;border-radius:12px}.ov-stat-icon svg{width:21px;height:21px}.ov-stat>div>span{font-size:13px}.ov-stat>div>strong{font-size:22px}.ov-stat>div>small{font-size:12px}.ov-analytics,.ov-finance,.ov-table-card,.ov-latest{padding:16px}.ov-section-title{align-items:flex-start}.ov-section-title h2,.ov-finance h2{font-size:15px}.ov-section-title>a,.ov-finance>a{font-size:12px}.ov-chart{height:130px;gap:6px}.ov-chart-y{width:22px;font-size:9px}.ov-chart-column small{font-size:9px}.ov-chart-column>span{width:68%}.ov-finance-total{font-size:25px}}
+
+/* Final overview pass: shared DESIGN.md tokens, without changing overview data. */
+.ov-dashboard {
+  max-width: none;
+  gap: 24px;
+}
+
+.ov-head {
+  align-items: flex-start;
+  min-height: auto;
+  gap: 16px;
+}
+
+.ov-head h1 {
+  color: #111827;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.ov-head .ov-term-context {
+  gap: 8px;
+  margin-top: 6px;
+  color: #6b7280;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ov-term-context strong {
+  color: #0066d6;
+}
+
+.ov-head-actions {
+  gap: 8px;
+}
+
+.ov-head-actions .ov-filter-selects {
+  gap: 8px;
+}
+
+.ov-head-actions .ov-shopselect,
+.ov-head-actions > .btn {
+  min-height: 40px;
+  border-radius: 4px;
+}
+
+.ov-head-actions .ov-shopselect {
+  border-color: #e8eaee;
+  color: #374151;
+  font-size: 14px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23374151' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  padding-right: 42px;
+}
+
+.ov-head-actions > .btn {
+  font-size: 14px;
+}
+
+.ov-filter-loading {
+  border-radius: 4px;
+  background: #e3f1ff;
+  color: #0066d6;
+}
+
+.ov-stat-grid {
+  grid-template-columns: repeat(auto-fit, minmax(188px, 1fr));
+  gap: 16px;
+}
+
+.ov-stat {
+  min-height: 96px;
+  gap: 14px;
+  padding: 24px;
+  border-color: #e8eaee;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+.ov-stat > .ov-stat-icon {
+  width: 54px;
+  height: 54px;
+}
+
+.ov-stat > div > span {
+  color: #111827;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.ov-stat > div > strong {
+  margin-top: 2px;
+  color: #111827;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.ov-stat > div > small {
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.ov-stat[data-tone="slate"] { background: #fff4e2; }
+.ov-stat[data-tone="slate"] .ov-stat-icon { background: #e8930c; color: #ffffff; }
+.ov-stat[data-tone="slate"] > div > strong { color: #111827; }
+.ov-stat[data-tone="green"] { background: #e2f5ef; }
+.ov-stat[data-tone="green"] .ov-stat-icon { background: #059672; color: #ffffff; }
+.ov-stat[data-tone="blue"] { background: #e3f1ff; }
+.ov-stat[data-tone="blue"] .ov-stat-icon { background: #0b7bf0; color: #ffffff; }
+.ov-stat[data-tone="purple"] { background: #f1ebfe; }
+.ov-stat[data-tone="purple"] .ov-stat-icon { background: #7235e0; color: #ffffff; }
+.ov-stat[data-tone="orange"] { background: #fff4e2; }
+.ov-stat[data-tone="orange"] .ov-stat-icon { background: #e8930c; color: #ffffff; }
+
+.ov-main-grid,
+.ov-bottom-grid {
+  gap: 24px;
+}
+
+.ov-analytics,
+.ov-finance,
+.ov-table-card,
+.ov-latest {
+  border: 1px solid #e8eaee;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: none;
+}
+
+.ov-analytics,
+.ov-finance,
+.ov-table-card,
+.ov-latest {
+  padding: 24px;
+}
+
+.ov-section-title h2,
+.ov-finance h2 {
+  color: #111827;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.ov-section-title p,
+.ov-section-title > span,
+.ov-finance > p,
+.ov-chart-heading > span {
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.ov-section-title > a,
+.ov-finance > a,
+.ov-foot a {
+  color: #0066d6;
+  font-size: 14px;
+}
+
+.ov-status-bar {
+  height: 12px;
+  border-radius: 999px;
+  background: #f3f4f6;
+}
+
+.ov-status-bar .working { background: #059672; }
+.ov-status-bar .absent { background: #e8930c; }
+
+.ov-status-legend {
+  gap: 12px 20px;
+  margin-top: 14px;
+}
+
+.ov-status-legend > span {
+  color: #374151;
+  font-size: 14px;
+}
+
+.ov-status-legend b {
+  color: #111827;
+  font-size: 14px;
+}
+
+.ov-chart-heading {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top-color: #e8eaee;
+}
+
+.ov-chart-heading h3 {
+  color: #111827;
+  font-size: 16px;
+}
+
+.ov-chart {
+  height: 170px;
+}
+
+.ov-chart-bars {
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent 52px, #f0f2f5 53px);
+  border-bottom-color: #e8eaee;
+}
+
+.ov-chart-column > span.has-data { background: #007bff; }
+
+.ov-finance-total {
+  color: #111827;
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.ov-finance-row {
+  border-top-color: #e8eaee;
+  color: #374151;
+  font-size: 14px;
+}
+
+.ov-finance-row strong {
+  color: #111827;
+  font-size: 14px;
+}
+
+.ov-money-bar {
+  background: #f3f4f6;
+}
+
+.ov-money-bar > span {
+  background: #007bff;
+}
+
+.ov-compact-table th {
+  background: #ffffff;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ov-compact-table td {
+  border-bottom-color: #e8eaee;
+  color: #374151;
+  font-size: 14px;
+}
+
+.ov-compact-table tr:hover { background: #fafbfc; }
+
+.ov-compact-table th:first-child,
+.ov-compact-table td:first-child {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  background: #ffffff;
+}
+
+.ov-compact-table .ov-user { font-size: 14px; }
+.ov-compact-table .ov-avatar { width: 36px; height: 36px; }
+
+.ov-mini-badge {
+  min-height: 30px;
+  border: 1px solid #fcd34d;
+  background: #fff8e6;
+  color: #b45309;
+  font-size: 12px;
+}
+
+.ov-mini-badge.done {
+  border-color: #86efac;
+  background: #ecfdf3;
+  color: #15803d;
+}
+
+.ov-latest li {
+  border-bottom-color: #e8eaee;
+}
+
+.ov-latest-copy strong {
+  color: #111827;
+  font-size: 14px;
+}
+
+.ov-latest-copy small,
+.ov-empty {
+  color: #6b7280;
+  font-size: 14px;
+}
+
+@media (max-width: 1279px) {
+  .ov-stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 1023px) {
+  .ov-dashboard { gap: 16px; }
+  .ov-stat { padding: 20px; }
+  .ov-analytics,
+  .ov-finance,
+  .ov-table-card,
+  .ov-latest { padding: 20px; }
+}
+
+@media (max-width: 768px) {
+  .ov-head-actions { width: 100%; }
+  .ov-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .ov-stat-grid { grid-template-columns: minmax(0, 1fr); }
+  .ov-stat,
+  .ov-analytics,
+  .ov-finance,
+  .ov-table-card,
+  .ov-latest { padding: 16px; }
+}

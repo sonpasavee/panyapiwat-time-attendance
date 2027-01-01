@@ -103,6 +103,8 @@ export const attendanceFieldsSchema = z
     }
   });
 
+export const checkOutMoodSchema = z.enum(["GOOD", "NEUTRAL", "NOT_GOOD"]);
+
 // ============================================
 // 5. ID Schema
 // ============================================
@@ -168,6 +170,8 @@ export const adminUsersQuerySchema = z.object({
 export const adminAttendanceQuerySchema = z.object({
   academicTermId: z.string().uuid().optional(),
   date: z.string().date().optional(),
+  startDate: z.string().date().optional(),
+  endDate: z.string().date().optional(),
 
   status: z
     .enum(["checked-in", "checked-out"])
@@ -189,6 +193,13 @@ export const adminAttendanceQuerySchema = z.object({
     .trim()
     .max(100)
     .optional(),
+}).superRefine((value, context) => {
+  if (Boolean(value.startDate) !== Boolean(value.endDate)) {
+    context.addIssue({ code: "custom", path: [value.startDate ? "endDate" : "startDate"], message: "กรุณาระบุวันเริ่มต้นและวันสิ้นสุด" });
+  }
+  if (value.startDate && value.endDate && value.startDate > value.endDate) {
+    context.addIssue({ code: "custom", path: ["endDate"], message: "วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น" });
+  }
 });
 
 // ============================================

@@ -1,21 +1,10 @@
-import { requireUser } from "@/lib/auth";
-import { ApiError, handleError, json } from "@/lib/api";
-import { idSchema } from "@/validators/api";
-import { getAdminAttendanceById } from "@/services/attendance.service";
+import type { NextRequest } from "next/server";
+import type { RouteParams } from "@/controllers/controller-types";
+import { getAdminAttendanceByIdController } from "@/controllers/attendance.controller";
 
-export async function GET(
-  request: Request,
-  context: { params: Promise<{ id: string }> },
+export function GET(
+  request: NextRequest,
+  context: RouteParams<{ id: string }>,
 ) {
-  try {
-    await requireUser("ADMIN");
-    const { id } = await context.params;
-    const academicTermId = new URL(request.url).searchParams.get("academicTermId") ?? undefined;
-    const attendance = await getAdminAttendanceById(idSchema.parse(id), academicTermId);
-    if (!attendance)
-      throw new ApiError(404, "Attendance not found", "NOT_FOUND");
-    return json({ attendance });
-  } catch (error) {
-    return handleError(error);
-  }
+  return getAdminAttendanceByIdController(request, context);
 }

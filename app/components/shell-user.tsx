@@ -1,5 +1,6 @@
 import { cache } from "react";
 import Link from "next/link";
+import MobileAccountMenu from "./mobile-account-menu";
 
 import { currentUser } from "@/lib/auth";
 import { getUserProfile } from "@/services/user.service";
@@ -26,23 +27,25 @@ function AvatarIcon() {
   );
 }
 
-// การ์ดผู้ใช้ท้าย sidebar (desktop) — ใช้ใน <Suspense> เท่านั้น
+// ข้อมูลผู้ใช้ในแถบหัว — ใช้ใน <Suspense> เท่านั้น
 export async function SidebarUserCard() {
   const user = await getShellUser();
   return (
-    <div className="flex items-center gap-3 rounded-[14px] bg-[#f4f7fb] p-3.5">
+    <div className="shell-user-card">
       <div
         aria-hidden="true"
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#dbe8ff] text-[#1750b8]"
+        className="shell-user-avatar flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#dbe8ff] text-[#1750b8]"
       >
         <AvatarIcon />
       </div>
-      <div className="min-w-0">
-        <p className="m-0 truncate text-sm font-semibold">
+      <div className="shell-user-details">
+        <span className="shell-user-name text-sm font-semibold">
           {user?.name ?? "–"}
-        </p>
-        <p className="m-0 text-xs muted">{user?.roleLabel ?? ""}</p>
-        <Link href="/account/password" className="mt-1 inline-flex min-h-11 items-center text-xs font-semibold text-[#1750b8] hover:underline">
+        </span>
+        <span className="shell-user-separator" aria-hidden="true">·</span>
+        <span className="shell-user-role">{user?.roleLabel ?? ""}</span>
+        <span className="shell-user-separator" aria-hidden="true">·</span>
+        <Link href="/account/password" className="shell-user-password text-xs font-semibold text-[#1750b8] hover:underline">
           เปลี่ยนรหัสผ่าน
         </Link>
       </div>
@@ -50,29 +53,20 @@ export async function SidebarUserCard() {
   );
 }
 
+export async function MobileAccountMenuCard() {
+  const user = await getShellUser();
+  return <MobileAccountMenu name={user?.name ?? "–"} roleLabel={user?.roleLabel ?? ""} />;
+}
+
 export function SidebarUserCardFallback() {
   return (
-    <div aria-hidden="true" className="flex animate-pulse items-center gap-3 rounded-[14px] bg-[#f4f7fb] p-3.5">
-      <div className="h-10 w-10 shrink-0 rounded-full bg-[#e3e9f2]" />
-      <div className="min-w-0 flex-1">
-        <div className="h-3.5 w-3/4 rounded bg-[#e3e9f2]" />
-        <div className="mt-1.5 h-3 w-1/2 rounded bg-[#e3e9f2]" />
-      </div>
+    <div aria-hidden="true" className="shell-user-card shell-user-card-fallback animate-pulse">
+      <div className="h-11 w-11 shrink-0 rounded-full bg-[#e3e9f2]" />
+      <div className="h-3.5 w-40 rounded bg-[#e3e9f2]" />
     </div>
   );
 }
 
-// ชื่อผู้ใช้บน mobile top bar — ใช้ใน <Suspense> เท่านั้น
-export async function MobileUserLabel() {
-  const user = await getShellUser();
-  if (!user) return null;
-  return <>{user.name} • {user.roleLabel}</>;
-}
-
-export function MobileUserLabelFallback() {
-  return (
-    <span aria-hidden="true" className="muted">
-      …
-    </span>
-  );
+export function MobileAccountMenuFallback() {
+  return <div aria-hidden="true" className="mobile-account-fallback" />;
 }

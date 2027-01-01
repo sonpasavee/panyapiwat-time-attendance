@@ -1,0 +1,59 @@
+.report-filter {
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) minmax(155px, 0.8fr) minmax(130px, 0.65fr) minmax(115px, 0.55fr) minmax(110px, 0.55fr) minmax(120px, 0.6fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.report-filter > select,
+.report-filter > button {
+  min-width: 0;
+  min-height: 48px;
+}
+
+.report-filter select {
+  appearance: none;
+  padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%238696ae' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.7'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+}
+
+.report-search {
+  min-width: 0;
+}
+
+@media (max-width: 1280px) {
+  .report-filter {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .report-search {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 900px) {
+  .report-filter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .report-search {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .report-filter {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .report-search { grid-column: 1 / -1; }
+}
+
+@media (max-width: 420px) {
+  .report-filter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

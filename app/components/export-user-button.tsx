@@ -4,6 +4,8 @@ import { useState } from "react";
 import TermExportModal, { type ExportTermOption } from "./term-export-modal";
 
 import { DownloadIcon } from "./report-helpers";
+import { useFeedback } from "./feedback";
+import { LoadingSpinner } from "./loading-spinner";
 
 export type UserExportRow = {
   date: string;
@@ -32,6 +34,7 @@ export default function ExportUserButton({
   userId?: string;
 }) {
   const [busy, setBusy] = useState(false);
+  const feedback = useFeedback();
 
   if (terms?.length) return <TermExportModal title="ส่งออกรายงานชั่วโมงรายบุคคล"
     subtitle="เลือกปีการศึกษา เทอม และช่วงข้อมูลที่ต้องการส่งออก" kind="hours"
@@ -50,6 +53,9 @@ export default function ExportUserButton({
       ]);
       XLSX.utils.book_append_sheet(wb, sheet, "รายบุคคล");
       XLSX.writeFile(wb, filename);
+      feedback.success("สร้างไฟล์ส่งออกแล้ว");
+    } catch {
+      feedback.error("สร้างไฟล์ส่งออกไม่สำเร็จ", "กรุณาลองอีกครั้ง");
     } finally {
       setBusy(false);
     }
@@ -64,7 +70,7 @@ export default function ExportUserButton({
       style={{ background: "#0e7a3d" }}
     >
       <DownloadIcon />
-      {busy ? "กำลังสร้างไฟล์…" : "ส่งออกรายคน (.xlsx)"}
+      {busy ? <><LoadingSpinner size={18} hideText label="กำลังสร้างไฟล์" />กำลังสร้างไฟล์…</> : "ส่งออกรายคน (.xlsx)"}
     </button>
   );
 }

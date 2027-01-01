@@ -10,8 +10,6 @@ import { diffDaysInclusive, shortDate } from "./leave-dates";
 import AutoSubmitFilterForm from "../../components/auto-submit-filter-form";
 import "./leaves.css";
 
-export const instant = false;
-
 type SearchParams = {
   tab?: string | string[];
   academicTermId?: string | string[];

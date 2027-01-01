@@ -19,13 +19,11 @@ import {
 } from "@/services/attendance.service";
 import { getMyMonthlySummary } from "@/services/monthly-report.service";
 import { getMyMoneyReport } from "@/services/money-tracker.service";
-import { listMyLeaves, getLeaveForDate } from "@/services/leave.service";
+import { listMyLeaves } from "@/services/leave.service";
 
 import DashboardActivity from "./dashboard-activity";
 import StudentTermPicker from "./student-term-picker";
 import "./dashboard.css";
-
-export const instant = false;
 
 function first(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
@@ -73,13 +71,15 @@ export default async function StudentDashboardPage({
   const now = new Date();
   const todayKey = bangkokDateKey(now);
 
-  const [profile, today, summary, money, leaves, history, monthRows, allLeaves] =
+  const [profile, today, summary, money, allLeaves, history, monthRows] =
     await Promise.all([
       getUserProfile(session.id, academicTermId),
       getTodayAttendance(session.id),
       getMyMonthlySummary(session.id, month, year, academicTermId),
       getMyMoneyReport(session.id, month, year, academicTermId),
-      listMyLeaves(session.id, 0, 4, academicTermId),
+      // One leave query supplies both the dashboard activity and calendar.
+      // Keep a bounded result because the calendar only needs the selected term.
+      listMyLeaves(session.id, 0, 100, academicTermId),
       listMyAttendance(session.id, { userId: session.id, academicTermId }, 0, 10),
       listMyAttendance(
         session.id,
@@ -87,15 +87,15 @@ export default async function StudentDashboardPage({
         0,
         200,
       ),
-      listMyLeaves(session.id, 0, 100, academicTermId),
     ]);
 
   const checkedIn = Boolean(today);
   const checkedOut = Boolean(today?.checkOutAt);
-  const leaveForActiveDate = await getLeaveForDate(
-    session.id,
-    today?.workDate ?? new Date(`${todayKey}T00:00:00.000Z`),
+  const activeWorkDate = today?.workDate ?? new Date(`${todayKey}T00:00:00.000Z`);
+  const leaveForActiveDate = allLeaves.items.find(
+    (leave) => leave.startDate <= activeWorkDate && leave.endDate >= activeWorkDate,
   );
+  const recentLeaves = allLeaves.items.slice(0, 4);
   const rowByDate = new Map(
     monthRows.items.map((row) => [bangkokDateKey(row.workDate), row]),
   );
@@ -252,7 +252,7 @@ export default async function StudentDashboardPage({
                 ? "กำลังทำงาน" as const
                 : "ไม่ได้เช็กเอาท์" as const,
           }))}
-          leaves={leaves.items.map((leave) => ({
+          leaves={recentLeaves.map((leave) => ({
             id: leave.id,
             title: leave.type === "SICK" ? "ลาป่วย" : leave.type === "PERSONAL" ? "ลากิจ" : "วันหยุด",
             date: leaveRangeText(leave.startDate, leave.endDate),

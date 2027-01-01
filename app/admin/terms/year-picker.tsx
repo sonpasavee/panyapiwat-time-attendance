@@ -2,15 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { LoadingSpinner } from "../../components/loading-spinner";
 
 type YearOption = { id: string; academicYear: number };
 
 export default function YearPicker({
   options,
-  selectedTermId,
+  selectedYear,
 }: {
   options: YearOption[];
-  selectedTermId: string;
+  selectedYear: number;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -26,21 +27,24 @@ export default function YearPicker({
       <label className="terms-year-label">
         <span>ปีการศึกษา</span>
         <select
-          key={selectedTermId}
           aria-label="เลือกปีการศึกษา"
-          defaultValue={selectedTermId}
+          value={selectedYear}
           disabled={isPending}
-          onChange={(event) => selectTerm(event.target.value)}
+          onChange={(event) => {
+            const option = options.find(item => item.academicYear === Number(event.target.value));
+            if (option) selectTerm(option.id);
+          }}
         >
+          {options.length === 0 ? <option value={selectedYear}>{selectedYear}</option> : null}
           {options.map((option) => (
-            <option key={option.academicYear} value={option.id}>
+            <option key={option.academicYear} value={option.academicYear}>
               {option.academicYear}
             </option>
           ))}
         </select>
         <span className="terms-year-chevron" aria-hidden="true">⌄</span>
       </label>
-      {isPending ? <span className="terms-year-loading" role="status" aria-live="polite"><i aria-hidden="true" />กำลังโหลดข้อมูล...</span> : null}
+      {isPending ? <span className="terms-year-loading"><LoadingSpinner size={14} hideText label="กำลังโหลดข้อมูล..." />กำลังโหลดข้อมูล...</span> : null}
     </div>
   );
 }

@@ -1,89 +1,22 @@
 
-import { requireUser } from "@/lib/auth";
-
+import type { NextRequest } from "next/server";
+import type { RouteParams } from "@/controllers/controller-types";
 import {
-  handleError,
-  json,
-  requireSameOrigin,
-} from "@/lib/api";
+  deleteAdminUserController,
+  getAdminUserController,
+  updateAdminUserController,
+} from "@/controllers/users.controller";
 
-import {
-  idSchema,
-  userAdminSchema,
-} from "@/validators/api";
+type Context = RouteParams<{ id: string }>;
 
-import {
-  getUserById,
-  deleteUserByAdmin,
-  updateUserByAdmin,
-} from "@/services/user.service";
-
-type Context = {
-  params: Promise<{ id: string }>;
-};
-
-export async function GET(
-  _request: Request,
-  context: Context,
-) {
-  try {
-    await requireUser("ADMIN");
-
-    const { id } = await context.params;
-
-    return json({
-      user: await getUserById(idSchema.parse(id)),
-    });
-  } catch (error) {
-    return handleError(error);
-  }
+export function GET(request: NextRequest, context: Context) {
+  return getAdminUserController(request, context);
 }
 
-export async function PATCH(
-  request: Request,
-  context: Context,
-) {
-  try {
-    requireSameOrigin(request);
-
-    const requireAdmin = await requireUser("ADMIN");
-
-    const { id } = await context.params;
-
-    const input = userAdminSchema.parse(
-      await request.json(),
-    );
-
-    return json({
-      user: await updateUserByAdmin(
-        idSchema.parse(id),
-        input,
-        requireAdmin.id,
-      ),
-    });
-  } catch (error) {
-    return handleError(error);
-  }
+export function PATCH(request: NextRequest, context: Context) {
+  return updateAdminUserController(request, context);
 }
 
-export async function DELETE(
-  request: Request,
-  context: Context,
-) {
-  try {
-    requireSameOrigin(request);
-
-    const actor = await requireUser("ADMIN");
-
-    const { id } = await context.params;
-
-    return json(
-      await deleteUserByAdmin(
-        idSchema.parse(id),
-        actor.id,
-      ),
-    );
-  } catch (error) {
-    return handleError(error);
-  }
+export function DELETE(request: NextRequest, context: Context) {
+  return deleteAdminUserController(request, context);
 }

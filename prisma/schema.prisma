@@ -6,6 +6,7 @@
 generator client {
   provider        = "prisma-client"
   output          = "../app/generated/prisma"
+  runtime         = "cloudflare"
   previewFeatures = ["partialIndexes"]
 }
 
@@ -26,6 +27,12 @@ enum MoneyType {
 enum MoneyDirection {
   IN  // เงินเข้า บันทึกตอนเช็กเข้า
   OUT // เงินออก บันทึกตอนเช็กออก
+}
+
+enum CheckOutMood {
+  GOOD
+  NEUTRAL
+  NOT_GOOD
 }
 
 enum LeaveType {
@@ -54,6 +61,7 @@ model User {
   enrollments StudentEnrollment[]
 
   @@index([role])
+  @@index([role, isActive], map: "User_role_isActive_idx")
 }
 
 model AcademicTerm {
@@ -115,6 +123,7 @@ model StudentEnrollment {
   @@unique([userId, academicTermId])
   @@index([academicTermId, classGroupId])
   @@index([branchId])
+  @@index([academicTermId, branchId, classGroupId, userId], map: "StudentEnrollment_term_branch_class_user_idx")
 }
 
 model Session {
@@ -153,6 +162,7 @@ model Attendance {
   checkOutPhotoUrl String?
   checkOutImagePublicId String?
   checkOutNote     String?
+  checkOutMood     CheckOutMood?
 
   workMinutes      Int?      // คำนวณตอนเช็กออก = checkOutAt - checkInAt (นาที)
 
@@ -166,6 +176,7 @@ model Attendance {
   @@unique([userId, workDate]) // กันเช็กเข้าซ้ำในวันเดียวกัน
   @@index([academicTermId, workDate])
   @@index([workDate])
+  @@index([academicTermId, workDate, userId], map: "Attendance_term_workDate_userId_idx")
 }
 
 // เงินส่วนตัวของนักศึกษา: 1 รายการต่อเช็กเข้า (IN) และ 1 รายการต่อเช็กออก (OUT)
@@ -196,6 +207,7 @@ model Leave {
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@index([userId, startDate])
+  @@index([userId, startDate, endDate], map: "Leave_userId_startDate_endDate_idx")
 }
 
 // ---------------------------------------------------------------

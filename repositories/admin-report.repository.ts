@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import type { Prisma } from "@/app/generated/prisma/client";
+import { Prisma } from "@/app/generated/prisma/client";
 import { currentEnrollmentSelect, withEnrollmentView } from "@/repositories/enrollment-view";
 
 function reportUserSelect(academicTermId?: string) {
@@ -118,6 +118,86 @@ export function listMonthlyReportAttendance(
       workMinutes: true,
     },
   });
+}
+
+export async function listMonthlyReportAttendanceSummary(
+  ids: string[],
+  range: { gte: Date; lt: Date },
+  academicTermId: string,
+) {
+  if (ids.length === 0) return [];
+
+  const rows = await prisma.$queryRaw<Array<{
+    userId: string;
+    attendanceDays: number;
+    completeDays: number;
+    totalMinutes: number;
+  }>>(Prisma.sql`
+    SELECT
+      "userId",
+      COUNT(*)::int AS "attendanceDays",
+      COUNT(*) FILTER (WHERE "checkOutAt" IS NOT NULL)::int AS "completeDays",
+      COALESCE(
+        SUM(
+          CASE
+            WHEN "checkOutAt" IS NOT NULL THEN COALESCE(
+              "workMinutes",
+              FLOOR(EXTRACT(EPOCH FROM ("checkOutAt" - "checkInAt")) / 60)::int
+            )
+            ELSE 0
+          END
+        ),
+        0
+      )::int AS "totalMinutes"
+    FROM "Attendance"
+    WHERE "userId" IN (${Prisma.join(ids)})
+      AND "workDate" >= ${range.gte}
+      AND "workDate" < ${range.lt}
+      AND "academicTermId" = ${academicTermId}
+    GROUP BY "userId"
+  `);
+
+  return rows;
+}
+
+export async function listTermDashboardAttendanceSummary(
+  ids: string[],
+  range: { gte: Date; lt: Date },
+  academicTermId: string,
+) {
+  if (ids.length === 0) return [];
+
+  return prisma.$queryRaw<Array<{
+    userId: string;
+    monthKey: string;
+    attendanceDays: number;
+    completeDays: number;
+    totalMinutes: number;
+  }>>(Prisma.sql`
+    SELECT
+      "userId",
+      TO_CHAR("workDate", 'YYYY-MM') AS "monthKey",
+      COUNT(*)::int AS "attendanceDays",
+      COUNT(*) FILTER (WHERE "checkOutAt" IS NOT NULL)::int AS "completeDays",
+      COALESCE(
+        SUM(
+          CASE
+            WHEN "checkOutAt" IS NOT NULL THEN COALESCE(
+              "workMinutes",
+              FLOOR(EXTRACT(EPOCH FROM ("checkOutAt" - "checkInAt")) / 60)::int
+            )
+            ELSE 0
+          END
+        ),
+        0
+      )::int AS "totalMinutes"
+    FROM "Attendance"
+    WHERE "userId" IN (${Prisma.join(ids)})
+      AND "workDate" >= ${range.gte}
+      AND "workDate" < ${range.lt}
+      AND "academicTermId" = ${academicTermId}
+    GROUP BY "userId", TO_CHAR("workDate", 'YYYY-MM')
+  `);
 }
 
 export function listMonthlyReportLeaves(

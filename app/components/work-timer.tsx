@@ -26,11 +26,11 @@ export default function WorkTimer({
   }, []);
 
   return (
-    <p
+    <strong
       aria-live="off"
-      className="m-0 mt-1 text-[clamp(2rem,9vw,3rem)] font-bold leading-[1.15] tabular-nums break-all"
+      className="student-checkin-elapsed"
     >
       {parts(now - new Date(checkInAt).getTime())}
-    </p>
+    </strong>
   );
 }

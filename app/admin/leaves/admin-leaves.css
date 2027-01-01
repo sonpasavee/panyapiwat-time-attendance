@@ -86,6 +86,23 @@
   font-weight: 700;
 }
 
+.admin-leaves-monthnav > a,
+.admin-leaves-monthnav > span[aria-disabled="true"] {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.admin-leaves-monthnav > span:not([aria-disabled="true"]) {
+  min-width: 0;
+  flex: 1 1 auto;
+  text-align: center;
+}
+
 /* การ์ดสถิติ */
 .admin-leaves-stats {
   display: grid;

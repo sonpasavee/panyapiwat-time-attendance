@@ -1,21 +1,10 @@
-import { requireUser } from "@/lib/auth";
-import { handleError, json, requireSameOrigin } from "@/lib/api";
-import { activateAcademicTerm } from "@/services/user.service";
-import { idSchema } from "@/validators/api";
+import type { NextRequest } from "next/server";
+import type { RouteParams } from "@/controllers/controller-types";
+import { activateAcademicTermController } from "@/controllers/academic-terms.controller";
 
-type Context = {
-  params: Promise<{ termId: string }>;
-};
-
-export async function POST(request: Request, context: Context) {
-  try {
-    requireSameOrigin(request);
-    await requireUser("ADMIN");
-
-    const { termId } = await context.params;
-    const id = idSchema.parse(termId);
-    return json(await activateAcademicTerm(id));
-  } catch (error) {
-    return handleError(error);
-  }
+export function POST(
+  request: NextRequest,
+  context: RouteParams<{ termId: string }>,
+) {
+  return activateAcademicTermController(request, context);
 }

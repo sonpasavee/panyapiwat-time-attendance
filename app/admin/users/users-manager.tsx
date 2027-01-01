@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Pager from "../../components/pager";
-import { PageLoading } from "../../components/loading-spinner";
+import { LoadingSpinner } from "../../components/loading-spinner";
+import { useFeedback } from "../../components/feedback";
+import Modal from "../../components/modal";
 
 export type ManagerUser = {
   id: string;
@@ -46,6 +48,16 @@ type Filters = {
 
 type TermOption = { id: string; academicYear: number; semester: number };
 type ClassGroupOption = { yearLevel: number; section: string };
+type MoodStats = {
+  checkedOutCount: number;
+  answeredCount: number;
+  counts: { good: number; neutral: number; notGood: number };
+  recent: Array<{
+    workDate: string;
+    checkOutAt: string | null;
+    checkOutMood: "GOOD" | "NEUTRAL" | "NOT_GOOD" | null;
+  }>;
+};
 
 const AVATAR_TONES = ["blue", "green", "yellow", "pink", "lavender"] as const;
 
@@ -74,10 +86,8 @@ function nextAcademicTerm(academicYear: number, semester: number) {
 
 async function readApiError(response: Response, fallback: string) {
   try {
-    const body = (await response.json()) as {
-      error?: { code?: string; message?: string };
-    };
-    return body.error?.message ?? fallback;
+    await response.json();
+    return fallback;
   } catch {
     return fallback;
   }
@@ -241,6 +251,48 @@ function PencilIcon() {
   );
 }
 
+function formatMoodDate(value: string) {
+  return new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", day: "numeric", month: "short", year: "numeric" })
+    .format(new Date(`${value.slice(0, 10)}T00:00:00Z`));
+}
+
+function MoodStatsView({ stats }: { stats: MoodStats }) {
+  const answered = stats.answeredCount;
+  const percentage = (count: number) => answered ? Math.round((count / answered) * 100) : 0;
+  const cards = [
+    { key: "good", label: "ดี", emoji: "😊", count: stats.counts.good, tone: "good" },
+    { key: "neutral", label: "เฉย ๆ", emoji: "😐", count: stats.counts.neutral, tone: "neutral" },
+    { key: "notGood", label: "ไม่ค่อยดี", emoji: "😕", count: stats.counts.notGood, tone: "not-good" },
+  ];
+  const moodLabel = (mood: MoodStats["recent"][number]["checkOutMood"]) =>
+    mood === "GOOD" ? "ดี" : mood === "NEUTRAL" ? "เฉย ๆ" : mood === "NOT_GOOD" ? "ไม่ค่อยดี" : "ไม่ได้ตอบ";
+  return (
+    <>
+      <p className="users-mood-answer-count">ตอบ {answered} จาก {stats.checkedOutCount} ครั้ง</p>
+      {answered === 0 ? <p className="users-mood-empty">ยังไม่มีข้อมูลอารมณ์</p> : (
+        <>
+          <div className="users-mood-cards">
+            {cards.map((card) => <div key={card.key} className={`users-mood-card users-mood-card--${card.tone}`}>
+              <strong>{card.emoji} {card.label}</strong>
+              <span><b>{card.count}</b> ครั้ง · {percentage(card.count)}%</span>
+            </div>)}
+          </div>
+          <div className="users-mood-bar" aria-label="สัดส่วนอารมณ์">
+            {cards.map((card) => <span key={card.key} className={`users-mood-bar-segment users-mood-bar-segment--${card.tone}`} style={{ width: `${percentage(card.count)}%` }} />)}
+          </div>
+        </>
+      )}
+      {stats.checkedOutCount > 0 ? <div className="users-mood-recent">
+        <h4>5 ครั้งล่าสุด</h4>
+        {stats.recent.map((item) => <div className="users-mood-recent-row" key={`${item.workDate}-${item.checkOutAt}`}>
+          <span>{formatMoodDate(item.workDate)}</span>
+          <strong data-mood={item.checkOutMood ?? "NONE"}>{moodLabel(item.checkOutMood)}</strong>
+        </div>)}
+      </div> : null}
+    </>
+  );
+}
+
 function Switch({
   checked,
   onChange,
@@ -295,18 +347,25 @@ export default function UsersManager({
   totalPages: number;
 }) {
   const router = useRouter();
+  const feedback = useFeedback();
   const [isPending, startTransition] = useTransition();
   const [users, setUsers] = useState(initialUsers);
   const [stats, setStats] = useState(initialStats);
   const [q, setQ] = useState(initialFilters.q);
+  const lastRoutedQuery = useRef(initialFilters.q);
   const [shopCode, setShopCode] = useState(initialFilters.shopCode);
   const [role, setRole] = useState<Filters["role"]>(initialFilters.role);
   const [academicTermId, setAcademicTermId] = useState(initialFilters.academicTermId);
   const [enrollmentView, setEnrollmentView] = useState(initialFilters.enrollmentView);
   const [gradeLevel, setGradeLevel] = useState(initialFilters.gradeLevel);
   const [section, setSection] = useState(initialFilters.section);
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [tableError, setTableError] = useState<string | null>(null);
   const [pendingToggle, setPendingToggle] = useState<string | null>(null);
+  const [studentDetail, setStudentDetail] = useState<ManagerUser | null>(null);
+  const [moodStats, setMoodStats] = useState<MoodStats | null>(null);
+  const [moodStatsError, setMoodStatsError] = useState<string | null>(null);
+  const [moodStatsRetry, setMoodStatsRetry] = useState(0);
 
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<ManagerUser | null>(null);
@@ -334,32 +393,32 @@ export default function UsersManager({
   const [formRole, setFormRole] = useState<"STUDENT" | "ADMIN">("STUDENT");
   const [formActive, setFormActive] = useState(true);
 
-  const modalOpen = adding || editing !== null;
+  function openStudentDetail(user: ManagerUser) {
+    setStudentDetail(user);
+    setMoodStats(null);
+    setMoodStatsError(null);
+  }
+
+  function closeStudentDetail() {
+    setStudentDetail(null);
+    setMoodStats(null);
+    setMoodStatsError(null);
+  }
 
   useEffect(() => {
-    if (!modalOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && confirmingDelete) {
-        setConfirmingDelete(false);
-        setDeleteConfirmText("");
-      } else if (event.key === "Escape") {
-        setAdding(false);
-        setEditing(null);
-        setModalError(null);
-        setConfirmingDelete(false);
-        setConfirmingReset(false);
-        setDeleteConfirmText("");
-        setTempPassword(null);
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previous;
-    };
-  }, [modalOpen, confirmingDelete]);
+    if (!studentDetail) return;
+    let cancelled = false;
+    fetch(`/api/admin/users/${studentDetail.id}/mood-stats?academicTermId=${encodeURIComponent(academicTermId)}`)
+      .then(async (response) => {
+        const body = await response.json();
+        if (!response.ok) throw new Error("โหลดสถิติอารมณ์ไม่สำเร็จ");
+        if (!cancelled) setMoodStats(body as MoodStats);
+      })
+      .catch(() => {
+        if (!cancelled) setMoodStatsError("โหลดสถิติอารมณ์ไม่สำเร็จ กรุณาลองอีกครั้ง");
+      });
+    return () => { cancelled = true; };
+  }, [studentDetail, academicTermId, moodStatsRetry]);
 
   useEffect(() => {
     if (!deletedNotice) return;
@@ -452,6 +511,26 @@ export default function UsersManager({
     });
   }
 
+  useEffect(() => {
+    if (q === lastRoutedQuery.current) return;
+    const timeout = window.setTimeout(() => {
+      lastRoutedQuery.current = q;
+      const params = new URLSearchParams();
+      if (q.trim()) params.set("q", q.trim());
+      if (role) params.set("role", role);
+      if (shopCode.trim()) params.set("shopCode", shopCode.trim());
+      if (gradeLevel) params.set("gradeLevel", gradeLevel);
+      if (section) params.set("section", section);
+      if (academicTermId) params.set("academicTermId", academicTermId);
+      if (enrollmentView !== "CURRENT_TERM") params.set("enrollmentView", enrollmentView);
+      const query = params.toString();
+      startTransition(() => {
+        router.push(query ? `/admin/users?${query}` : "/admin/users");
+      });
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [q, role, shopCode, gradeLevel, section, academicTermId, enrollmentView, router]);
+
   async function toggleActive(user: ManagerUser, next: boolean) {
     setTableError(null);
     setPendingToggle(user.id);
@@ -472,15 +551,15 @@ export default function UsersManager({
         ...current,
         active: current.active + (next ? 1 : -1),
       }));
-    } catch (error) {
+      feedback.success(next ? "เปิดใช้งานบัญชีแล้ว" : "ปิดใช้งานบัญชีแล้ว");
+    } catch {
       setUsers((current) =>
         current.map((item) =>
           item.id === user.id ? { ...item, isActive: user.isActive } : item,
         ),
       );
-      setTableError(
-        error instanceof Error ? error.message : "บันทึกสถานะไม่สำเร็จ",
-      );
+      setTableError("บันทึกสถานะไม่สำเร็จ กรุณาตรวจสอบเครือข่ายแล้วลองอีกครั้ง");
+      feedback.error("บันทึกสถานะไม่สำเร็จ", "กรุณาลองอีกครั้ง");
     } finally {
       setPendingToggle(null);
     }
@@ -526,11 +605,11 @@ export default function UsersManager({
         active: current.active + (body.user.isActive ? 1 : 0),
       }));
       closeModal();
+      feedback.success("เพิ่มผู้ใช้แล้ว");
       router.refresh();
-    } catch (error) {
-      setModalError(
-        error instanceof Error ? error.message : "เพิ่มนักศึกษาไม่สำเร็จ",
-      );
+    } catch {
+      setModalError("เพิ่มผู้ใช้ไม่สำเร็จ กรุณาตรวจสอบข้อมูลและเครือข่ายแล้วลองอีกครั้ง");
+      feedback.error("เพิ่มผู้ใช้ไม่สำเร็จ", "กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง");
     } finally {
       setSaving(false);
     }
@@ -591,9 +670,11 @@ export default function UsersManager({
           (body.user.isActive ? 1 : 0),
       }));
       closeModal();
+      feedback.success("บันทึกข้อมูลผู้ใช้แล้ว");
       router.refresh();
-    } catch (error) {
-      setModalError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ");
+    } catch {
+      setModalError("บันทึกไม่สำเร็จ กรุณาตรวจสอบข้อมูลและเครือข่ายแล้วลองอีกครั้ง");
+      feedback.error("บันทึกผู้ใช้ไม่สำเร็จ", "กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง");
     } finally {
       setSaving(false);
     }
@@ -617,10 +698,10 @@ export default function UsersManager({
       const body = (await response.json()) as { temporaryPassword: string };
       setTempPassword(body.temporaryPassword);
       setConfirmingReset(false);
-    } catch (error) {
-      setModalError(
-        error instanceof Error ? error.message : "รีเซ็ตรหัสผ่านไม่สำเร็จ",
-      );
+      feedback.success("รีเซ็ตรหัสผ่านแล้ว");
+    } catch {
+      setModalError("รีเซ็ตรหัสผ่านไม่สำเร็จ กรุณาลองอีกครั้ง");
+      feedback.error("รีเซ็ตรหัสผ่านไม่สำเร็จ", "กรุณาลองอีกครั้ง");
     } finally {
       setSaving(false);
     }
@@ -651,15 +732,18 @@ export default function UsersManager({
       }));
       closeModal();
       setDeletedNotice(`ลบ ${fullNameOf(removed)} เรียบร้อยแล้ว`);
+      feedback.success("ลบผู้ใช้แล้ว");
       router.refresh();
-    } catch (error) {
-      setModalError(error instanceof Error ? error.message : "ลบไม่สำเร็จ");
+    } catch {
+      setModalError("ลบไม่สำเร็จ กรุณาลองอีกครั้ง");
+      feedback.error("ลบผู้ใช้ไม่สำเร็จ", "กรุณาลองอีกครั้ง");
     } finally {
       setSaving(false);
     }
   }
 
   const selectedTerm = termOptions.find((term) => term.id === academicTermId);
+  const activeStudentFilterCount = [gradeLevel, section, shopCode, role].filter(Boolean).length;
   const selectedTermLabel = selectedTerm
     ? `ภาคเรียน ${selectedTerm.semester}/${selectedTerm.academicYear}`
     : "ภาคเรียนที่เลือก";
@@ -694,13 +778,11 @@ export default function UsersManager({
       ].filter(Boolean).length
     : 0;
 
-  if (isPending) return <PageLoading />;
-
   return (
     <div className="flex flex-col gap-6">
       <div className="users-head">
         <div>
-          <h1>จัดการบัญชีผู้ใช้</h1>
+              <h1>จัดการบัญชีผู้ใช้</h1>
           <p>
             บัญชีทั้งหมด {stats.total} คน (ทั้งระบบ) ·{" "}
             {enrollmentView === "CURRENT_TERM"
@@ -778,52 +860,10 @@ export default function UsersManager({
       </div>
 
       <section className="users-filter-panel" aria-busy={isPending}>
-        <div className="users-filter-top">
-          <div className="users-enrollment-tabs" role="tablist" aria-label="มุมมองการลงทะเบียน">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={enrollmentView === "CURRENT_TERM"}
-              className={enrollmentView === "CURRENT_TERM" ? "active" : ""}
-              onClick={() => {
-                setEnrollmentView("CURRENT_TERM");
-                navigateWithFilters({
-                  role,
-                  shopCode,
-                  gradeLevel,
-                  section,
-                  enrollmentView: "CURRENT_TERM",
-                });
-              }}
-            >
-              ลงทะเบียนในเทอมนี้ <small>{enrollmentCounts.currentTerm}</small>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={enrollmentView === "NO_ENROLLMENT"}
-              className={enrollmentView === "NO_ENROLLMENT" ? "active" : ""}
-              disabled={!academicTermId}
-              onClick={() => {
-                setEnrollmentView("NO_ENROLLMENT");
-                setRole("");
-                setShopCode("");
-                setGradeLevel("");
-                setSection("");
-                navigateWithFilters({
-                  role: "",
-                  shopCode: "",
-                  gradeLevel: "",
-                  section: "",
-                  enrollmentView: "NO_ENROLLMENT",
-                });
-              }}
-            >
-              ยังไม่มี enrollment <small>{enrollmentCounts.noEnrollment}</small>
-            </button>
-          </div>
+        <div className="users-filter-title-row">
+          <h2>รายชื่อนักศึกษา</h2>
           <div className="users-term-control">
-            <label htmlFor="users-term">ภาคเรียน</label>
+            <label htmlFor="users-term" className="sr-only">ภาคเรียน</label>
             <span className="users-select-wrap">
               <select
                 id="users-term"
@@ -854,7 +894,52 @@ export default function UsersManager({
             </span>
           </div>
         </div>
-        <div className="users-filter-controls" role="search">
+        <div className="users-filter-top">
+          <div className="users-enrollment-tabs" role="tablist" aria-label="มุมมองการลงทะเบียน">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={enrollmentView === "CURRENT_TERM"}
+              className={enrollmentView === "CURRENT_TERM" ? "active" : ""}
+              onClick={() => {
+                setEnrollmentView("CURRENT_TERM");
+                navigateWithFilters({
+                  role,
+                  shopCode,
+                  gradeLevel,
+                  section,
+                  enrollmentView: "CURRENT_TERM",
+                });
+              }}
+            >
+              ลงทะเบียนแล้ว <small>{enrollmentCounts.currentTerm}</small>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={enrollmentView === "NO_ENROLLMENT"}
+              className={enrollmentView === "NO_ENROLLMENT" ? "active" : ""}
+              disabled={!academicTermId}
+              onClick={() => {
+                setEnrollmentView("NO_ENROLLMENT");
+                setRole("");
+                setShopCode("");
+                setGradeLevel("");
+                setSection("");
+                navigateWithFilters({
+                  role: "",
+                  shopCode: "",
+                  gradeLevel: "",
+                  section: "",
+                  enrollmentView: "NO_ENROLLMENT",
+                });
+              }}
+            >
+              ยังไม่ลงทะเบียน <small>{enrollmentCounts.noEnrollment}</small>
+            </button>
+          </div>
+        </div>
+        <div className={`users-filter-controls${showMobileFilters ? " filters-expanded" : ""}`} role="search">
           <div className="users-search">
             <SearchIcon />
             <label htmlFor="users-q" className="sr-only">ค้นหาชื่อ / รหัส</label>
@@ -866,13 +951,21 @@ export default function UsersManager({
               value={q}
               maxLength={100}
               onChange={(event) => setQ(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") navigateWithFilters({ q, role, shopCode });
-              }}
             />
           </div>
+          {enrollmentView === "CURRENT_TERM" && (
+            <button
+              type="button"
+              className="users-mobile-filter-toggle"
+              aria-expanded={showMobileFilters}
+              aria-controls="users-student-dropdown-filters"
+              onClick={() => setShowMobileFilters((current) => !current)}
+            >
+              ตัวกรอง ({activeStudentFilterCount})
+            </button>
+          )}
           {enrollmentView === "CURRENT_TERM" ? (
-            <>
+            <div id="users-student-dropdown-filters" className="users-dropdown-filters">
               <div className="users-shop">
                 <label htmlFor="users-year-level" className="sr-only">ชั้นปี</label>
                 <span className="users-select-wrap">
@@ -937,12 +1030,12 @@ export default function UsersManager({
                   </select>
                 </span>
               </div>
-            </>
+            </div>
           ) : null}
         </div>
       </section>
 
-      <div className="card users-table-card">
+      <div className="card users-table-card" aria-busy={isPending}>
         {tableError && (
           <p
             className="users-alert"
@@ -952,7 +1045,7 @@ export default function UsersManager({
             {tableError}
           </p>
         )}
-        {users.length === 0 ? (
+        {isPending ? <div className="users-table-loading"><LoadingSpinner size={44} /></div> : users.length === 0 ? (
           <p className="muted px-6 py-6 text-sm">
             {enrollmentView === "NO_ENROLLMENT"
               ? `ไม่พบบัญชีผู้ฝึกอาชีพที่ยังไม่มีการลงทะเบียนใน${selectedTermLabel}`
@@ -983,7 +1076,7 @@ export default function UsersManager({
               </thead>
               <tbody>
                 {users.map((user) => (
-                  <tr key={user.id}>
+                  <tr key={user.id} className={user.role === "STUDENT" ? "users-student-row" : undefined}>
                     <td>
                       <span className="users-name">
                         <span
@@ -993,7 +1086,17 @@ export default function UsersManager({
                         >
                           {(user.firstName || "?").charAt(0)}
                         </span>
-                        {fullNameOf(user)}
+                        {user.role === "STUDENT" ? (
+                          <button
+                            type="button"
+                            className="users-student-name-button"
+                            onClick={() => openStudentDetail(user)}
+                            aria-label={`ดูรายละเอียดของ ${fullNameOf(user)}`}
+                          >
+                            <span className="users-student-name">{fullNameOf(user)}</span>
+                            <span className="users-detail-link">ดูรายละเอียด ›</span>
+                          </button>
+                        ) : fullNameOf(user)}
                       </span>
                     </td>
                     <td>{user.studentId ?? "–"}</td>
@@ -1064,38 +1167,46 @@ export default function UsersManager({
         />
       </div>
 
-      {adding && (
-        <div
-          className="users-overlay"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeModal();
-          }}
-        >
-          <div
-            className="users-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="users-add-title"
-          >
-            <div className="users-modal-body">
-              <div className="users-modal-head">
-                <div>
-                  <h2 id="users-add-title" className="users-modal-title">
-                    เพิ่มนักศึกษา
-                  </h2>
-                  <p className="users-modal-sub">
-                    กรอกข้อมูลเพื่อสร้างบัญชีผู้ใช้ใหม่
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="users-close"
-                  aria-label="ปิด"
-                  onClick={closeModal}
-                >
-                  ×
-                </button>
+      <Modal open={!!studentDetail} title="รายละเอียดนักศึกษา" onClose={closeStudentDetail} className="users-student-detail-modal">
+        {studentDetail ? (
+          <div className="users-student-detail-body">
+            <div className="users-student-detail-head">
+              <span className="users-avatar" data-tone={avatarTone(studentDetail.id)} aria-hidden="true">
+                {(studentDetail.firstName || "?").charAt(0)}
+              </span>
+              <div>
+                <h3>{fullNameOf(studentDetail)}</h3>
+                <p>
+                  รหัสนักศึกษา {studentDetail.studentId ?? "–"} · ร้าน {studentDetail.shopCode ?? "–"} · ปี {studentDetail.yearLevel ?? "–"} · ห้อง {studentDetail.section ?? "–"}
+                </p>
               </div>
+            </div>
+            <section className="users-mood-section" aria-labelledby="users-mood-title">
+              <h3 id="users-mood-title">อารมณ์หลังทำงาน</h3>
+              <p className="users-mood-term">
+                ภาค {termOptions.find((term) => term.id === academicTermId)?.semester ?? "–"}/{termOptions.find((term) => term.id === academicTermId)?.academicYear ?? "–"}
+              </p>
+              {!moodStats && !moodStatsError ? <div className="users-mood-loading"><LoadingSpinner size={40} /></div> : null}
+              {moodStatsError ? (
+                <div className="users-alert" role="alert">
+                  <p>{moodStatsError}</p>
+                  <button type="button" className="btn btn-outline" onClick={() => { setMoodStats(null); setMoodStatsError(null); setMoodStatsRetry((value) => value + 1); }}>ลองอีกครั้ง</button>
+                </div>
+              ) : moodStats ? <MoodStatsView stats={moodStats} /> : null}
+            </section>
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal open={adding} title="เพิ่มนักศึกษา" description="กรอกข้อมูลเพื่อสร้างบัญชีผู้ใช้ใหม่" busy={saving} onClose={closeModal} className="users-modal" footer={
+        <>
+          <button type="button" className="btn btn-outline" disabled={saving} onClick={closeModal}>ยกเลิก</button>
+          <button type="button" className="btn btn-primary" disabled={saving} onClick={saveAdd}>
+            {saving ? <><LoadingSpinner size={18} hideText label="กำลังเพิ่มผู้ใช้" />กำลังบันทึก…</> : "เพิ่มนักศึกษา"}
+          </button>
+        </>
+      }>
+            <div className="users-modal-body">
 
               <div className="users-field">
                 <label htmlFor="users-add-name" className="field-label">
@@ -1232,59 +1343,11 @@ export default function UsersManager({
                 </p>
               )}
             </div>
-            <div
-              className="users-modal-foot"
-              style={{ justifyContent: "flex-end" }}
-            >
-              <div className="users-foot-group">
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  onClick={closeModal}
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={saving}
-                  onClick={saveAdd}
-                >
-                  {saving ? "กำลังบันทึก…" : "เพิ่มนักศึกษา"}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      </Modal>
 
-      {editing && !confirmingDelete && (
-        <div
-          className="users-overlay users-edit-overlay"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeModal();
-          }}
-        >
-          <div
-            className="users-modal users-edit-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="users-edit-title"
-          >
+      <Modal open={!!editing && !confirmingDelete} title="แก้ไขข้อมูลนักศึกษา" busy={saving} onClose={closeModal} className="users-edit-modal">
+            {editing ? <>
             <div className="users-edit-header">
-              <div className="users-modal-head users-edit-title-row">
-                <h2 id="users-edit-title" className="users-modal-title">
-                  แก้ไขข้อมูลนักศึกษา
-                </h2>
-                <button
-                  type="button"
-                  className="users-close"
-                  aria-label="ปิด"
-                  onClick={closeModal}
-                >
-                  ×
-                </button>
-              </div>
               <div className="users-modal-user users-edit-user">
                 <span
                   className="users-avatar"
@@ -1567,7 +1630,7 @@ export default function UsersManager({
                   </p>
                   <div className="users-foot-group">
                     <button type="button" className="btn btn-outline" disabled={saving} onClick={() => setConfirmingReset(false)}>ยกเลิก</button>
-                    <button type="button" className="btn btn-primary" disabled={saving} onClick={resetPassword}>{saving ? "กำลังรีเซ็ต…" : "ยืนยันรีเซ็ต"}</button>
+                    <button type="button" className="btn btn-primary" disabled={saving} onClick={resetPassword}>{saving ? <><LoadingSpinner size={18} hideText label="กำลังรีเซ็ตรหัสผ่าน" />กำลังรีเซ็ต…</> : "ยืนยันรีเซ็ต"}</button>
                   </div>
                 </div>
               )}
@@ -1623,34 +1686,21 @@ export default function UsersManager({
                   disabled={saving}
                   onClick={saveEdit}
                 >
-                  {saving ? "กำลังบันทึก…" : "บันทึกการเปลี่ยนแปลง"}
+                  {saving ? <><LoadingSpinner size={18} hideText label="กำลังบันทึกผู้ใช้" />กำลังบันทึก…</> : "บันทึกการเปลี่ยนแปลง"}
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
-      {editing && confirmingDelete && (
-        <div
-          className="users-overlay users-delete-overlay"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !saving) {
-              setConfirmingDelete(false);
-              setDeleteConfirmText("");
-              setModalError(null);
-            }
-          }}
-        >
-          <div
-            className="users-delete-modal"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="users-delete-title"
-            aria-describedby="users-delete-description"
-          >
-            <div className="users-delete-icon" aria-hidden="true">!</div>
-            <h2 id="users-delete-title">{editing.role === "STUDENT" ? "ลบนักศึกษาถาวร?" : "ลบบัญชีผู้ใช้ถาวร?"}</h2>
-            <p className="users-delete-subtitle">การลบนี้ย้อนกลับไม่ได้</p>
+            </> : null}
+      </Modal>
+      <Modal open={!!editing && confirmingDelete} title={editing?.role === "STUDENT" ? "ลบนักศึกษาถาวร?" : "ลบบัญชีผู้ใช้ถาวร?"} description="การลบนี้ย้อนกลับไม่ได้" busy={saving} onClose={() => { setConfirmingDelete(false); setDeleteConfirmText(""); setModalError(null); }} className="users-delete-modal-shell" footer={
+        <>
+          <button type="button" className="btn btn-outline" disabled={saving} onClick={() => { setConfirmingDelete(false); setDeleteConfirmText(""); setModalError(null); }}>ยกเลิก</button>
+          <button type="button" className="users-delete-button" disabled={saving || deleteConfirmText.trim() !== (editing?.studentId ?? (editing ? fullNameOf(editing) : ""))} onClick={deleteUser}>
+            {saving ? <><LoadingSpinner size={18} hideText label="กำลังลบผู้ใช้" />กำลังลบ…</> : "ลบถาวร"}
+          </button>
+        </>
+      }>
+            {editing ? <>
             <div className="users-delete-user">
               <span className="users-avatar" data-tone={avatarTone(editing.id)} aria-hidden="true">
                 {(editing.firstName || "?").charAt(0)}
@@ -1660,7 +1710,7 @@ export default function UsersManager({
                 <span>{editing.studentId ?? "ไม่มีรหัสนักศึกษา"}{editing.shopCode ? ` · ${editing.shopCode}` : ""}</span>
               </div>
             </div>
-            <div id="users-delete-description" className="users-delete-warning">
+            <div className="users-delete-warning">
               <strong>โปรดตรวจสอบก่อนลบ</strong>
               <p>ระบบจะปฏิเสธการลบหากบัญชีมีประวัติการลงเวลาหรือการลา และไม่อนุญาตให้ลบบัญชีของตนเอง</p>
             </div>
@@ -1682,32 +1732,9 @@ export default function UsersManager({
               />
             </div>
             {modalError && <p className="users-alert" role="alert">{modalError}</p>}
-            <div className="users-delete-actions">
-              <button
-                type="button"
-                className="btn btn-outline"
-                disabled={saving}
-                onClick={() => {
-                  setConfirmingDelete(false);
-                  setDeleteConfirmText("");
-                  setModalError(null);
-                }}
-              >
-                ยกเลิก
-              </button>
-              <button
-                type="button"
-                className="users-delete-button"
-                disabled={saving || deleteConfirmText.trim() !== (editing.studentId ?? fullNameOf(editing))}
-                onClick={deleteUser}
-              >
-                {saving ? "กำลังลบ…" : "ลบถาวร"}
-              </button>
-            </div>
             <p className="users-delete-note">หากมีข้อมูลประวัติ ระบบจะแจ้งและยกเลิกการลบโดยอัตโนมัติ</p>
-          </div>
-        </div>
-      )}
+            </> : null}
+      </Modal>
       {deletedNotice && (
         <div className="users-delete-toast" role="status">
           <span aria-hidden="true">✓</span>
