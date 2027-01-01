@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pat-kk-prod",
+  "main": "worker.ts",
+  "compatibility_date": "2024-12-30",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public",
+    "no_handle_cross_request_promise_resolution"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      // Replace with the ID for the Production Hyperdrive configuration.
+      "id": "c4e3c36712b046768cdb2956860a9958",
+      "remote": true
+    }
+  ],
+  "triggers": {
+    "crons": ["0 17 * * *"]
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "pat-kk-prod"
+    }
+  ]
+}
